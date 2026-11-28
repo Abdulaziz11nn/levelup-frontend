@@ -1,15 +1,35 @@
+const OpenAI = require("openai");
+
 const XP_BY_DIFFICULTY = {
   Easy: 10,
   Medium: 20,
   Hard: 30,
 };
-const GROQ_MODEL = "openai/gpt-oss-120b";
+const OPENROUTER_MODEL = "meta-llama/llama-3-8b-instruct:free";
+const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const GOAL_CATEGORY_TERMS = {
   fitness: ["fitness", "exercise", "workout", "nutrition"],
   book: ["book", "reading", "read", "literature"],
   finance: ["finance", "budget", "savings", "spending", "money"],
   habit: ["habit", "quit", "recovery", "craving"],
 };
+let client;
+
+function getClient() {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error("GROQ_API_KEY is not configured.");
+  }
+
+  if (!client) {
+    client = new OpenAI({
+      baseURL: OPENROUTER_BASE_URL,
+      apiKey,
+    });
+  }
+
+  return client;
+}
 
 function findGoalCategoryMismatches(challenges, goalType) {
   const allowedTerms = GOAL_CATEGORY_TERMS[goalType];
@@ -92,15 +112,7 @@ function calculateBmr({ weightKg, heightCm, age, sex }) {
 }
 
 async function generateChallenges(userData) {
-  const provider = process.env.LLM_PROVIDER || "groq";
-  if (provider !== "groq") {
-    throw new Error(`Unsupported LLM provider: ${provider}.`);
-  }
-
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not configured.");
-  }
+  const openRouter = getClient();
 
   const goal = userData?.goal;
   if (!goal || typeof goal !== "object" || Array.isArray(goal)) {
@@ -204,33 +216,13 @@ async function generateChallenges(userData) {
 
   let requestPrompt = prompt;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.GROQ_MODEL || GROQ_MODEL,
-        messages: [{ role: "user", content: requestPrompt }],
-        temperature: 0.7,
-      }),
+    const response = await openRouter.chat.completions.create({
+      model: OPENROUTER_MODEL,
+      messages: [{ role: "user", content: requestPrompt }],
+      temperature: 0.7,
     });
 
-  if (!response.ok) {
-    const responseBody = await response.text();
-    const safeResponseBody = apiKey
-      ? responseBody.replaceAll(apiKey, "[REDACTED]")
-      : responseBody;
-    throw new Error(
-      `Groq API request failed with status ${response.status}: ${
-        safeResponseBody || "No response body."
-      }`,
-    );
-  }
-
-    const result = await response.json();
-    const content = result.choices?.[0]?.message?.content;
+    const content = response.choices?.[0]?.message?.content;
     const challenges = parseChallenges(content);
     const mismatches = findGoalCategoryMismatches(challenges, goal.type);
 
@@ -245,10 +237,7 @@ async function generateChallenges(userData) {
 }
 
 async function generateChallenge(goal, level) {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not configured.");
-  }
+  const openRouter = getClient();
 
   const systemPrompt = [
     "Return STRICTLY valid JSON with fields: title (string), description (string), duration_min (number), difficulty (string, one of: easy/medium/hard). No markdown, no code fences.",
@@ -258,28 +247,16 @@ async function generateChallenge(goal, level) {
   let lastParseError;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.GROQ_MODEL || GROQ_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.7,
-      }),
+    const response = await openRouter.chat.completions.create({
+      model: OPENROUTER_MODEL,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.7,
     });
 
-    if (!response.ok) {
-      throw new Error(`Groq API request failed with status ${response.status}.`);
-    }
-
-    const result = await response.json();
-    const content = result.choices?.[0]?.message?.content;
+    const content = response.choices?.[0]?.message?.content;
     try {
       if (typeof content !== "string" || !content.trim()) {
         throw new Error("The LLM returned an empty response.");

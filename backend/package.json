@@ -12,6 +12,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^4.21.2",
+    "openai": "^7.65.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
