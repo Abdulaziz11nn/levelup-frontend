@@ -7,6 +7,7 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import { Pressable, View, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
@@ -14,16 +15,17 @@ import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 export default function AppTabs() {
+  const { t } = useTranslation();
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="home" href="/(tabs)" asChild>
-            <TabButton>Home</TabButton>
+            <TabButton>{t('navigation.home')}</TabButton>
           </TabTrigger>
           <TabTrigger name="explore" href="/(tabs)/explore" asChild>
-            <TabButton>Explore</TabButton>
+            <TabButton>{t('navigation.explore')}</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

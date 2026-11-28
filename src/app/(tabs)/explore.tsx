@@ -6,8 +6,11 @@ import { API_URL } from '@/config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { LanguageSwitcher } from '@/components/language-switcher';
 
 type Challenge = {
   id: number;
@@ -65,6 +68,7 @@ async function generateChallenges(goal: object): Promise<Challenge[]> {
 
 export default function ChallengesScreen() {
   const { goal, isGoalLoaded, persistenceError } = useGoal();
+  const { t } = useTranslation();
   const avatarRef = useRef<Avatar2DHandle>(null);
   const completedChallengeIds = useRef(new Set<number>());
   const completedCountRef = useRef(0);
@@ -75,7 +79,7 @@ export default function ChallengesScreen() {
   const challengeStorageKey = goal
     ? `@levelup/challenges/${encodeURIComponent(JSON.stringify(goal))}`
     : null;
-  const today = new Date().toLocaleDateString(undefined, {
+  const today = new Date().toLocaleDateString(t('challenges.dateLocale'), {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
@@ -157,7 +161,7 @@ export default function ChallengesScreen() {
           setErrorMessage(
             error instanceof Error
               ? error.message
-              : 'Unable to load challenges. Please try again.',
+              : t('challenges.errors.loadFailed'),
           );
         }
       } finally {
@@ -172,7 +176,7 @@ export default function ChallengesScreen() {
     return () => {
       isActive = false;
     };
-  }, [goal, isGoalLoaded, persistenceError, challengeStorageKey]);
+  }, [goal, isGoalLoaded, persistenceError, challengeStorageKey, t]);
 
   async function refreshChallenges() {
     if (!goal || !challengeStorageKey) return;
@@ -185,7 +189,7 @@ export default function ChallengesScreen() {
       await AsyncStorage.setItem(challengeStorageKey, JSON.stringify(nextChallenges));
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to refresh challenges.',
+        error instanceof Error ? error.message : t('challenges.errors.refreshFailed'),
       );
     } finally {
       setIsRefreshing(false);
@@ -215,7 +219,7 @@ export default function ChallengesScreen() {
       ]);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to save challenge progress.',
+        error instanceof Error ? error.message : t('challenges.errors.saveFailed'),
       );
     }
   }
@@ -225,10 +229,17 @@ export default function ChallengesScreen() {
       <SafeAreaView style={styles.safeArea}>
 
         <View style={styles.header}>
-          <ThemedText style={styles.date}>{today}</ThemedText>
-          <ThemedText style={styles.heading}>Today&apos;s Challenges</ThemedText>
+          <View style={styles.headerLanguageSwitcher}>
+            <LanguageSwitcher />
+          </View>
+          <View style={styles.headerTopRow}>
+            <ThemedText style={styles.date}>{today}</ThemedText>
+          </View>
+          <ThemedText style={styles.heading}>{t('challenges.today')}</ThemedText>
           <View style={styles.xpBar}>
-            <ThemedText style={styles.xpText}>⚡ {earnedXp} XP earned today</ThemedText>
+            <ThemedText style={styles.xpText}>
+              {t('challenges.earnedToday', { xp: earnedXp })}
+            </ThemedText>
           </View>
           <Avatar2D
             ref={avatarRef}
@@ -243,7 +254,9 @@ export default function ChallengesScreen() {
             {isRefreshing ? (
               <ActivityIndicator color="#000" />
             ) : (
-              <ThemedText style={styles.refreshButtonText}>Refresh challenges</ThemedText>
+              <ThemedText style={styles.refreshButtonText}>
+                {t('challenges.refresh')}
+              </ThemedText>
             )}
           </TouchableOpacity>
         </View>
@@ -259,11 +272,13 @@ export default function ChallengesScreen() {
             <>
               {errorMessage ? (
                 <ThemedText style={styles.errorMessage}>
-                  {`Could not load challenges from the server: ${errorMessage}`}
+                  {t('challenges.loadError', { error: errorMessage })}
                 </ThemedText>
               ) : null}
               {challenges.length === 0 ? (
-                <ThemedText style={styles.errorMessage}>No challenges are available.</ThemedText>
+                <ThemedText style={styles.errorMessage}>
+                  {t('challenges.none')}
+                </ThemedText>
               ) : null}
               {challenges.map((c) => (
               <View
@@ -273,7 +288,7 @@ export default function ChallengesScreen() {
                 <View style={styles.cardTop}>
                   <ThemedText style={styles.category}>{c.category}</ThemedText>
                   <ThemedText style={[styles.difficulty, { color: difficultyColor[c.difficulty] }]}>
-                    {c.difficulty} · +{c.xp} XP
+                    {t(`challenges.difficulty.${c.difficulty.toLowerCase()}`)} · +{c.xp} XP
                   </ThemedText>
                 </View>
                 <ThemedText
@@ -288,7 +303,7 @@ export default function ChallengesScreen() {
                   disabled={c.done}
                 >
                   <ThemedText style={styles.doneBtnText}>
-                    {c.done ? '✅ Done' : 'Mark as Done'}
+                    {c.done ? t('challenges.done') : t('challenges.markDone')}
                   </ThemedText>
                 </TouchableOpacity>
               </View>
@@ -315,6 +330,15 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 8,
     gap: 6,
+  },
+  headerLanguageSwitcher: {
+    alignItems: 'center',
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
   },
   date: {
     fontSize: 12,

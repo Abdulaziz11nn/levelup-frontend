@@ -1,0 +1,104 @@
+{
+  "common": {
+    "language": "Język",
+    "selectLanguage": "Wybierz: {{language}}",
+    "languageChangeFailed": "Nie udało się zmienić języka."
+  },
+  "languages": {
+    "en": "Angielski",
+    "ru": "Rosyjski",
+    "pl": "Polski",
+    "kk": "Kazachski"
+  },
+  "navigation": {
+    "home": "Strona główna",
+    "explore": "Wyzwania"
+  },
+  "home": {
+    "subtitle": "TWOJE WYZWANIA AI",
+    "sport": "🏃 SPORT",
+    "mind": "🧠 UMYSŁ",
+    "food": "🥗 ODŻYWIANIE",
+    "tagline": "Bądź lepszą wersją siebie niż wczoraj",
+    "start": "ZACZNIJ",
+    "persistenceError": "Nie udało się wczytać zapisanej wartości celu: {{error}}"
+  },
+  "onboarding": {
+    "eyebrow": "TWÓJ NASTĘPNY POZIOM",
+    "chooseGoal": "Wybierz swój cel",
+    "tellGoal": "Opowiedz nam o swoim celu",
+    "chooseSubtitle": "Na początek wybierz jeden obszar.",
+    "goalSubtitle": "Zamienimy Twój cel w osiągalne codzienne wyzwania.",
+    "back": "‹ Wybierz inny cel",
+    "createChallenges": "UTWÓRZ MOJE WYZWANIA",
+    "goals": {
+      "fitness": {
+        "title": "Kondycja i odżywianie",
+        "description": "Buduj zdrowsze nawyki i dąż do swojej docelowej wagi."
+      },
+      "book": {
+        "title": "Czytanie książki",
+        "description": "Ułóż praktyczny plan codziennego czytania."
+      },
+      "finance": {
+        "title": "Finanse",
+        "description": "Rozwijaj świadome nawyki wydawania i oszczędzania."
+      },
+      "habit": {
+        "title": "Rzucenie nawyku",
+        "description": "Dzień po dniu zostawiaj za sobą niechciany nawyk."
+      }
+    },
+    "fields": {
+      "currentWeightKg": "Aktualna waga (kg)",
+      "targetWeightKg": "Docelowa waga (kg)",
+      "heightCm": "Wzrost (cm)",
+      "age": "Wiek",
+      "sex": "Płeć",
+      "activityLevel": "Poziom aktywności",
+      "deadlineWeeks": "Termin (tygodnie)",
+      "bookTitle": "Tytuł książki",
+      "totalPages": "Liczba stron",
+      "deadlineDays": "Termin (dni)",
+      "monthlyIncome": "Miesięczny dochód",
+      "mainSpendingProblem": "Główny problem z wydatkami",
+      "savingsGoal": "Cel oszczędnościowy",
+      "habitName": "Nawyk",
+      "daysClean": "Liczba dni bez nawyku",
+      "reason": "Dlaczego chcesz zrezygnować z tego nawyku"
+    },
+    "options": {
+      "male": "Mężczyzna",
+      "female": "Kobieta",
+      "low": "Niski",
+      "medium": "Średni",
+      "high": "Wysoki"
+    },
+    "errors": {
+      "enterField": "Uzupełnij pole: {{field}}.",
+      "invalidNumber": "Wpisz prawidłową liczbę w polu: {{field}}.",
+      "saveFailed": "Nie udało się zapisać celu: {{error}}",
+      "unknownError": "Wystąpił nieoczekiwany błąd."
+    }
+  },
+  "challenges": {
+    "today": "Dzisiejsze wyzwania",
+    "earnedToday": "⚡ Zdobyte dzisiaj XP: {{xp}}",
+    "refresh": "Odśwież wyzwania",
+    "loadError": "Nie udało się pobrać wyzwań z serwera: {{error}}",
+    "none": "Brak dostępnych wyzwań.",
+    "markDone": "Oznacz jako wykonane",
+    "done": "✅ Wykonane",
+    "difficulty": {
+      "easy": "Łatwe",
+      "medium": "Średnie",
+      "hard": "Trudne"
+    },
+    "errors": {
+      "loadFailed": "Nie udało się wczytać wyzwań. Spróbuj ponownie.",
+      "refreshFailed": "Nie udało się odświeżyć wyzwań.",
+      "saveFailed": "Nie udało się zapisać postępu."
+    },
+    "dateLocale": "pl-PL"
+  }
+}

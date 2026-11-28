@@ -1,0 +1,104 @@
+{
+  "common": {
+    "language": "Language",
+    "selectLanguage": "Select {{language}}",
+    "languageChangeFailed": "Couldn't change the language."
+  },
+  "languages": {
+    "en": "English",
+    "ru": "Russian",
+    "pl": "Polish",
+    "kk": "Kazakh"
+  },
+  "navigation": {
+    "home": "Home",
+    "explore": "Explore"
+  },
+  "home": {
+    "subtitle": "YOUR AI LIFE CHALLENGE",
+    "sport": "🏃 SPORT",
+    "mind": "🧠 MIND",
+    "food": "🥗 FOOD",
+    "tagline": "Beat yesterday's version of yourself",
+    "start": "GET STARTED",
+    "persistenceError": "Couldn't load your saved goal: {{error}}"
+  },
+  "onboarding": {
+    "eyebrow": "YOUR NEXT LEVEL",
+    "chooseGoal": "Choose your goal",
+    "tellGoal": "Tell us about your goal",
+    "chooseSubtitle": "Pick one area to focus on first.",
+    "goalSubtitle": "We'll turn your goal into achievable daily challenges.",
+    "back": "‹ Choose a different goal",
+    "createChallenges": "CREATE MY CHALLENGES",
+    "goals": {
+      "fitness": {
+        "title": "Fitness & Nutrition",
+        "description": "Build healthier habits and work toward your target weight."
+      },
+      "book": {
+        "title": "Read a Book",
+        "description": "Make a practical daily reading plan."
+      },
+      "finance": {
+        "title": "Finance",
+        "description": "Build mindful spending and savings habits."
+      },
+      "habit": {
+        "title": "Quit a Habit",
+        "description": "Take one day at a time as you leave a habit behind."
+      }
+    },
+    "fields": {
+      "currentWeightKg": "Current weight (kg)",
+      "targetWeightKg": "Target weight (kg)",
+      "heightCm": "Height (cm)",
+      "age": "Age",
+      "sex": "Sex",
+      "activityLevel": "Activity level",
+      "deadlineWeeks": "Deadline (weeks)",
+      "bookTitle": "Book title",
+      "totalPages": "Total pages",
+      "deadlineDays": "Deadline (days)",
+      "monthlyIncome": "Monthly income",
+      "mainSpendingProblem": "Main spending problem",
+      "savingsGoal": "Savings goal",
+      "habitName": "Habit name",
+      "daysClean": "Days already clean",
+      "reason": "Your reason for quitting"
+    },
+    "options": {
+      "male": "Male",
+      "female": "Female",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "errors": {
+      "enterField": "Please complete the {{field}} field.",
+      "invalidNumber": "Enter a valid number for {{field}}.",
+      "saveFailed": "Couldn't save your goal: {{error}}",
+      "unknownError": "An unexpected error occurred."
+    }
+  },
+  "challenges": {
+    "today": "Today's Challenges",
+    "earnedToday": "⚡ {{xp}} XP earned today",
+    "refresh": "Refresh challenges",
+    "loadError": "Could not load challenges from the server: {{error}}",
+    "none": "No challenges are available.",
+    "markDone": "Mark as Done",
+    "done": "✅ Done",
+    "difficulty": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "errors": {
+      "loadFailed": "Unable to load challenges. Please try again.",
+      "refreshFailed": "Unable to refresh challenges.",
+      "saveFailed": "Unable to save challenge progress."
+    },
+    "dateLocale": "en-US"
+  }
+}

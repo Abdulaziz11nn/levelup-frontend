@@ -3,6 +3,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useGoal, type Goal, type GoalType } from '@/context/goal-context';
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,60 +16,40 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LanguageSwitcher } from '@/components/language-switcher';
+
 type GoalField = {
   key: string;
-  label: string;
   numeric?: boolean;
   options?: string[];
 };
 
-const goalOptions: { type: GoalType; title: string; description: string }[] = [
-  {
-    type: 'fitness',
-    title: 'Fitness & Nutrition',
-    description: 'Build healthier habits and work toward your target weight.',
-  },
-  {
-    type: 'book',
-    title: 'Read a Book',
-    description: 'Make a practical daily reading plan.',
-  },
-  {
-    type: 'finance',
-    title: 'Finance',
-    description: 'Build mindful spending and savings habits.',
-  },
-  {
-    type: 'habit',
-    title: 'Quit a Habit',
-    description: 'Take one day at a time as you leave a habit behind.',
-  },
-];
+const goalOptions: GoalType[] = ['fitness', 'book', 'finance', 'habit'];
 
 const fieldsByGoal: Record<GoalType, GoalField[]> = {
   fitness: [
-    { key: 'currentWeightKg', label: 'Current weight (kg)', numeric: true },
-    { key: 'targetWeightKg', label: 'Target weight (kg)', numeric: true },
-    { key: 'heightCm', label: 'Height (cm)', numeric: true },
-    { key: 'age', label: 'Age', numeric: true },
-    { key: 'sex', label: 'Sex', options: ['male', 'female'] },
-    { key: 'activityLevel', label: 'Activity level', options: ['low', 'medium', 'high'] },
-    { key: 'deadlineWeeks', label: 'Deadline (weeks)', numeric: true },
+    { key: 'currentWeightKg', numeric: true },
+    { key: 'targetWeightKg', numeric: true },
+    { key: 'heightCm', numeric: true },
+    { key: 'age', numeric: true },
+    { key: 'sex', options: ['male', 'female'] },
+    { key: 'activityLevel', options: ['low', 'medium', 'high'] },
+    { key: 'deadlineWeeks', numeric: true },
   ],
   book: [
-    { key: 'bookTitle', label: 'Book title' },
-    { key: 'totalPages', label: 'Total pages', numeric: true },
-    { key: 'deadlineDays', label: 'Deadline (days)', numeric: true },
+    { key: 'bookTitle' },
+    { key: 'totalPages', numeric: true },
+    { key: 'deadlineDays', numeric: true },
   ],
   finance: [
-    { key: 'monthlyIncome', label: 'Monthly income', numeric: true },
-    { key: 'mainSpendingProblem', label: 'Main spending problem' },
-    { key: 'savingsGoal', label: 'Savings goal', numeric: true },
+    { key: 'monthlyIncome', numeric: true },
+    { key: 'mainSpendingProblem' },
+    { key: 'savingsGoal', numeric: true },
   ],
   habit: [
-    { key: 'habitName', label: 'Habit name' },
-    { key: 'daysClean', label: 'Days already clean', numeric: true },
-    { key: 'reason', label: 'Your reason for quitting' },
+    { key: 'habitName' },
+    { key: 'daysClean', numeric: true },
+    { key: 'reason' },
   ],
 };
 
@@ -87,6 +68,7 @@ const numericFields = new Set([
 
 export default function OnboardingScreen() {
   const { saveGoal, isGoalLoaded } = useGoal();
+  const { t } = useTranslation();
   const [selectedGoal, setSelectedGoal] = useState<GoalType | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -109,7 +91,11 @@ export default function OnboardingScreen() {
     const fields = fieldsByGoal[selectedGoal];
     const missingField = fields.find((field) => !values[field.key]?.trim());
     if (missingField) {
-      setError(`Please enter ${missingField.label.toLowerCase()}.`);
+      setError(
+        t('onboarding.errors.enterField', {
+          field: t(`onboarding.fields.${missingField.key}`),
+        }),
+      );
       return;
     }
 
@@ -119,7 +105,11 @@ export default function OnboardingScreen() {
       if (numericFields.has(field.key)) {
         const number = Number(value);
         if (!Number.isFinite(number) || number < 0 || (number === 0 && field.key !== 'daysClean')) {
-          setError(`${field.label} must be a valid positive number.`);
+          setError(
+            t('onboarding.errors.invalidNumber', {
+              field: t(`onboarding.fields.${field.key}`),
+            }),
+          );
           return;
         }
         goal[field.key] = number;
@@ -134,9 +124,12 @@ export default function OnboardingScreen() {
       router.replace('/explore');
     } catch (saveError) {
       setError(
-        saveError instanceof Error
-          ? saveError.message
-          : 'Unable to save your goal. Please try again.',
+        t('onboarding.errors.saveFailed', {
+          error:
+            saveError instanceof Error
+              ? saveError.message
+              : t('onboarding.errors.unknownError'),
+        }),
       );
     } finally {
       setIsSubmitting(false);
@@ -155,27 +148,34 @@ export default function OnboardingScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <ThemedText style={styles.eyebrow}>YOUR NEXT LEVEL</ThemedText>
+            <View style={styles.languageSwitcher}>
+              <LanguageSwitcher />
+            </View>
+            <ThemedText style={styles.eyebrow}>{t('onboarding.eyebrow')}</ThemedText>
             <ThemedText style={styles.heading}>
-              {selectedGoal ? 'Tell us about your goal' : 'Choose your goal'}
+              {selectedGoal ? t('onboarding.tellGoal') : t('onboarding.chooseGoal')}
             </ThemedText>
             <ThemedText style={styles.subtitle}>
               {selectedGoal
-                ? 'We’ll turn your goal into achievable daily challenges.'
-                : 'Pick one area to focus on first.'}
+                ? t('onboarding.goalSubtitle')
+                : t('onboarding.chooseSubtitle')}
             </ThemedText>
 
             {!selectedGoal ? (
               <View style={styles.options}>
-                {goalOptions.map((option) => (
+                {goalOptions.map((goalType) => (
                   <TouchableOpacity
-                    key={option.type}
+                    key={goalType}
                     style={styles.goalCard}
-                    onPress={() => selectGoal(option.type)}
+                    onPress={() => selectGoal(goalType)}
                     accessibilityRole="button"
                   >
-                    <ThemedText style={styles.goalTitle}>{option.title}</ThemedText>
-                    <ThemedText style={styles.goalDescription}>{option.description}</ThemedText>
+                    <ThemedText style={styles.goalTitle}>
+                      {t(`onboarding.goals.${goalType}.title`)}
+                    </ThemedText>
+                    <ThemedText style={styles.goalDescription}>
+                      {t(`onboarding.goals.${goalType}.description`)}
+                    </ThemedText>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -186,45 +186,48 @@ export default function OnboardingScreen() {
                   style={styles.backButton}
                   accessibilityRole="button"
                 >
-                  <ThemedText style={styles.backText}>‹ Choose a different goal</ThemedText>
+                  <ThemedText style={styles.backText}>{t('onboarding.back')}</ThemedText>
                 </TouchableOpacity>
-                {fieldsByGoal[selectedGoal].map((field) => (
-                  <View key={field.key} style={styles.fieldGroup}>
-                    <ThemedText style={styles.label}>{field.label}</ThemedText>
-                    {field.options ? (
-                      <View style={styles.choices}>
-                        {field.options.map((option) => {
-                          const isSelected = values[field.key] === option;
-                          return (
-                            <TouchableOpacity
-                              key={option}
-                              style={[styles.choice, isSelected && styles.choiceSelected]}
-                              onPress={() => updateValue(field.key, option)}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected: isSelected }}
-                            >
-                              <ThemedText
-                                style={[styles.choiceText, isSelected && styles.choiceTextSelected]}
+                {fieldsByGoal[selectedGoal].map((field) => {
+                  const label = t(`onboarding.fields.${field.key}`);
+                  return (
+                    <View key={field.key} style={styles.fieldGroup}>
+                      <ThemedText style={styles.label}>{label}</ThemedText>
+                      {field.options ? (
+                        <View style={styles.choices}>
+                          {field.options.map((option) => {
+                            const isSelected = values[field.key] === option;
+                            return (
+                              <TouchableOpacity
+                                key={option}
+                                style={[styles.choice, isSelected && styles.choiceSelected]}
+                                onPress={() => updateValue(field.key, option)}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: isSelected }}
                               >
-                                {option}
-                              </ThemedText>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    ) : (
-                      <TextInput
-                        style={styles.input}
-                        value={values[field.key] ?? ''}
-                        onChangeText={(value) => updateValue(field.key, value)}
-                        placeholder={field.label}
-                        placeholderTextColor="#777"
-                        keyboardType={field.numeric ? 'decimal-pad' : 'default'}
-                        autoCapitalize={field.numeric ? 'none' : 'sentences'}
-                      />
-                    )}
-                  </View>
-                ))}
+                                <ThemedText
+                                  style={[styles.choiceText, isSelected && styles.choiceTextSelected]}
+                                >
+                                  {t(`onboarding.options.${option}`)}
+                                </ThemedText>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      ) : (
+                        <TextInput
+                          style={styles.input}
+                          value={values[field.key] ?? ''}
+                          onChangeText={(value) => updateValue(field.key, value)}
+                          placeholder={label}
+                          placeholderTextColor="#777"
+                          keyboardType={field.numeric ? 'decimal-pad' : 'default'}
+                          autoCapitalize={field.numeric ? 'none' : 'sentences'}
+                        />
+                      )}
+                    </View>
+                  );
+                })}
 
                 {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
                 <TouchableOpacity
@@ -236,7 +239,9 @@ export default function OnboardingScreen() {
                   {isSubmitting ? (
                     <ActivityIndicator color="#000" />
                   ) : (
-                    <ThemedText style={styles.submitText}>CREATE MY CHALLENGES</ThemedText>
+                    <ThemedText style={styles.submitText}>
+                      {t('onboarding.createChallenges')}
+                    </ThemedText>
                   )}
                 </TouchableOpacity>
               </View>
@@ -263,6 +268,10 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: 36,
     paddingBottom: 32,
+  },
+  languageSwitcher: {
+    alignSelf: 'flex-end',
+    marginBottom: 24,
   },
   eyebrow: {
     color: '#00C896',
