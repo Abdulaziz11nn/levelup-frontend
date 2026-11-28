@@ -84,7 +84,7 @@ describe("OpenRouter LLM service", () => {
     });
     expect(mockCreateCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "meta-llama/llama-3-8b-instruct:free",
+        model: "meta-llama/llama-3.1-8b-instruct",
         temperature: 0.7,
       }),
     );

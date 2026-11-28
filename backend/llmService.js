@@ -5,7 +5,7 @@ const XP_BY_DIFFICULTY = {
   Medium: 20,
   Hard: 30,
 };
-const OPENROUTER_MODEL = "meta-llama/llama-3-8b-instruct:free";
+const OPENROUTER_MODEL = "meta-llama/llama-3.1-8b-instruct";
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const GOAL_CATEGORY_TERMS = {
   fitness: ["fitness", "exercise", "workout", "nutrition"],
