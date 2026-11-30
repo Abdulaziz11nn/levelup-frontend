@@ -84,7 +84,7 @@ describe("OpenRouter LLM service", () => {
     });
     expect(mockCreateCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "meta-llama/llama-3.1-8b-instruct",
+        model: "openai/gpt-4o-mini",
         temperature: 0.7,
       }),
     );
@@ -114,14 +114,23 @@ describe("OpenRouter LLM service", () => {
       }),
     ).resolves.toEqual(financeChallenges);
 
-    const prompt = mockCreateCompletion.mock.calls[0][0].messages[0].content;
-    expect(prompt).toContain(
+    const messages = mockCreateCompletion.mock.calls[0][0].messages;
+    expect(messages[0]).toMatchObject({
+      role: "system",
+      content: expect.stringContaining(
+        "You MUST respond ONLY in the specified language: Kazakh (kk). Do not use English under any circumstances.",
+      ),
+    });
+    expect(messages[1].content).toContain(
       "Generate the challenges in the following language: Kazakh (kk).",
     );
-    expect(prompt).toContain(
+    expect(messages[1].content).toContain(
       "All monetary amounts must be in KZT. Do not use any other currency.",
     );
-    expect(prompt).toContain('"monthlyIncomeWithCurrency":"380000 KZT"');
+    expect(messages[1].content).toContain('"monthlyIncomeWithCurrency":"380000 KZT"');
+    expect(messages[1].content.endsWith(
+      "The title and description of the challenges MUST be in Kazakh (kk). The JSON keys should stay in English, but the values (title, description) MUST be in Kazakh. All amounts must be in KZT.",
+    )).toBe(true);
   });
 
   test("preserves the single-challenge response format", async () => {

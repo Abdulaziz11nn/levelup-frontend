@@ -5,7 +5,7 @@ const XP_BY_DIFFICULTY = {
   Medium: 20,
   Hard: 30,
 };
-const OPENROUTER_MODEL = "meta-llama/llama-3.1-8b-instruct";
+const OPENROUTER_MODEL = "openai/gpt-4o-mini";
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const GOAL_CATEGORY_TERMS = {
   fitness: ["fitness", "exercise", "workout", "nutrition"],
@@ -135,6 +135,14 @@ async function generateChallenges(userData) {
     ["USD", "EUR", "PLN", "KZT", "RUB"].includes(requestedCurrency)
       ? requestedCurrency
       : null;
+  const languageExclusion =
+    languageCode === "en"
+      ? "Do not use any language other than English."
+      : "Do not use English under any circumstances.";
+  const systemPrompt = [
+    `You MUST respond ONLY in the specified language: ${languageName} (${languageCode}). ${languageExclusion}`,
+    "Keep the required JSON keys and canonical category and difficulty labels in English; write title and description values only in the specified language.",
+  ].join(" ");
 
   let goalInstruction;
   let goalContext = { ...goal };
@@ -250,12 +258,18 @@ async function generateChallenges(userData) {
     "User goal and calculated context:",
     JSON.stringify(goalContext),
   ].join("\n");
+  const finalLanguageCurrencyInstruction = currency
+    ? `The title and description of the challenges MUST be in ${languageName} (${languageCode}). The JSON keys should stay in English, but the values (title, description) MUST be in ${languageName}. All amounts must be in ${currency}.`
+    : `The title and description of the challenges MUST be in ${languageName} (${languageCode}). The JSON keys should stay in English, but the values (title, description) MUST be in ${languageName}. Do not include monetary amounts if no currency is specified.`;
 
-  let requestPrompt = prompt;
+  let requestPrompt = `${prompt}\n${finalLanguageCurrencyInstruction}`;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await openRouter.chat.completions.create({
       model: OPENROUTER_MODEL,
-      messages: [{ role: "user", content: requestPrompt }],
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: requestPrompt },
+      ],
       temperature: 0.7,
     });
 
@@ -267,7 +281,7 @@ async function generateChallenges(userData) {
       return challenges;
     }
 
-    requestPrompt = `${prompt}\nThe previous response used categories that did not match the selected goal. Regenerate every challenge strictly for this goal and use only the goal-specific categories listed above.`;
+    requestPrompt = `${prompt}\nThe previous response used categories that did not match the selected goal. Regenerate every challenge strictly for this goal and use only the goal-specific categories listed above.\n${finalLanguageCurrencyInstruction}`;
   }
 
   throw new Error("The LLM returned challenge categories unrelated to the selected goal.");
