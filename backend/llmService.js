@@ -185,7 +185,7 @@ async function generateChallenges(userData) {
       throw new Error("The finance goal contains invalid values.");
     }
     goalInstruction =
-      "Finance goal: every challenge must strictly relate to this finance goal and be a specific, measurable one-day budgeting, spending-awareness, or savings action tailored to the stated spending problem and savings goal; do not include fitness, reading, or unrelated tasks. Use only FINANCE, BUDGET, SAVINGS, SPENDING, or MONEY as categories. Avoid guarantees and investment recommendations. This is not financial advice.";
+      "Finance goal: amounts may be in USD ($), EUR (€), PLN (zł), KZT (₸ or KZT), or RUB (руб). Respect the stated currency for each amount; do not assume different currencies are equivalent or convert between them. The original amount and currency are preserved in the display fields. Every challenge must strictly relate to this finance goal and be a specific, measurable one-day budgeting, spending-awareness, or savings action tailored to the stated spending problem and savings goal; do not include fitness, reading, or unrelated tasks. Use only FINANCE, BUDGET, SAVINGS, SPENDING, or MONEY as categories. Avoid guarantees and investment recommendations. This is not financial advice.";
   } else if (goal.type === "habit") {
     if (
       typeof goal.habitName !== "string" ||

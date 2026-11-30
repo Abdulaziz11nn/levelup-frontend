@@ -21,8 +21,95 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 type GoalField = {
   key: string;
   numeric?: boolean;
+  currency?: boolean;
   options?: string[];
 };
+
+type CurrencyCode = 'USD' | 'EUR' | 'PLN' | 'KZT' | 'RUB';
+
+const currencyTokens: { token: string; code: CurrencyCode; isCode?: boolean }[] = [
+  { token: 'KZT', code: 'KZT', isCode: true },
+  { token: 'USD', code: 'USD', isCode: true },
+  { token: 'EUR', code: 'EUR', isCode: true },
+  { token: 'PLN', code: 'PLN', isCode: true },
+  { token: 'RUB', code: 'RUB', isCode: true },
+  { token: 'руб', code: 'RUB' },
+  { token: 'zł', code: 'PLN' },
+  { token: '₸', code: 'KZT' },
+  { token: '€', code: 'EUR' },
+  { token: '$', code: 'USD' },
+];
+
+function getCurrencyPattern(token: string, isCode: boolean, global = false) {
+  const escapedToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = isCode
+    ? `(^|[^a-z])(${escapedToken})(?=$|[^a-z])`
+    : escapedToken;
+  return new RegExp(pattern, global ? 'gi' : 'i');
+}
+
+function parseCurrencyAmount(value: string) {
+  let amountText = value.trim();
+  const foundCurrencies = currencyTokens.filter(({ token, isCode }) => {
+    return getCurrencyPattern(token, Boolean(isCode)).test(amountText);
+  });
+  const currencies = new Set(foundCurrencies.map(({ code }) => code));
+
+  if (currencies.size > 1) {
+    return null;
+  }
+
+  for (const { token, isCode } of foundCurrencies) {
+    const pattern = getCurrencyPattern(token, Boolean(isCode), true);
+    amountText = isCode
+      ? amountText.replace(pattern, (_match, prefix: string) => prefix)
+      : amountText.replace(pattern, '');
+  }
+
+  const compactAmount = amountText.replace(/[\s\u00a0\u202f]/g, '');
+  const hasDot = compactAmount.includes('.');
+  const hasComma = compactAmount.includes(',');
+  let normalizedAmount = compactAmount;
+
+  if (hasDot && hasComma) {
+    const decimalSeparator =
+      compactAmount.lastIndexOf('.') > compactAmount.lastIndexOf(',') ? '.' : ',';
+    const groupingSeparator = decimalSeparator === '.' ? ',' : '.';
+    normalizedAmount = compactAmount
+      .split(groupingSeparator)
+      .join('')
+      .replace(decimalSeparator, '.');
+  } else if (hasDot || hasComma) {
+    const separator = hasDot ? '.' : ',';
+    const separators = compactAmount.split(separator).length - 1;
+    if (separators > 1) {
+      const groupedPattern = new RegExp(`^-?\\d{1,3}(?:\\${separator}\\d{3})+$`);
+      if (!groupedPattern.test(compactAmount)) {
+        return null;
+      }
+      normalizedAmount = compactAmount.split(separator).join('');
+    } else if (/^-?\d{1,3}[.,]\d{3}$/.test(compactAmount)) {
+      normalizedAmount = compactAmount.replace(separator, '');
+    } else {
+      normalizedAmount = compactAmount.replace(separator, '.');
+    }
+  }
+
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalizedAmount)) {
+    return null;
+  }
+
+  const amount = Number(normalizedAmount);
+  if (!Number.isFinite(amount)) {
+    return null;
+  }
+
+  return {
+    amount,
+    currency: foundCurrencies[0]?.code,
+    display: value.trim(),
+  };
+}
 
 const goalOptions: GoalType[] = ['fitness', 'book', 'finance', 'habit'];
 
@@ -42,9 +129,9 @@ const fieldsByGoal: Record<GoalType, GoalField[]> = {
     { key: 'deadlineDays', numeric: true },
   ],
   finance: [
-    { key: 'monthlyIncome', numeric: true },
+    { key: 'monthlyIncome', numeric: true, currency: true },
     { key: 'mainSpendingProblem' },
-    { key: 'savingsGoal', numeric: true },
+    { key: 'savingsGoal', numeric: true, currency: true },
   ],
   habit: [
     { key: 'habitName' },
@@ -103,7 +190,8 @@ export default function OnboardingScreen() {
     for (const field of fields) {
       const value = values[field.key].trim();
       if (numericFields.has(field.key)) {
-        const number = Number(value);
+        const parsedCurrency = field.currency ? parseCurrencyAmount(value) : null;
+        const number = parsedCurrency?.amount ?? Number(value);
         if (!Number.isFinite(number) || number < 0 || (number === 0 && field.key !== 'daysClean')) {
           setError(
             t('onboarding.errors.invalidNumber', {
@@ -113,6 +201,12 @@ export default function OnboardingScreen() {
           return;
         }
         goal[field.key] = number;
+        if (parsedCurrency) {
+          goal[`${field.key}Display`] = parsedCurrency.display;
+          if (parsedCurrency.currency) {
+            goal[`${field.key}Currency`] = parsedCurrency.currency;
+          }
+        }
       } else {
         goal[field.key] = value;
       }
@@ -221,8 +315,9 @@ export default function OnboardingScreen() {
                           onChangeText={(value) => updateValue(field.key, value)}
                           placeholder={label}
                           placeholderTextColor="#777"
-                          keyboardType={field.numeric ? 'decimal-pad' : 'default'}
+                          keyboardType={field.numeric && !field.currency ? 'decimal-pad' : 'default'}
                           autoCapitalize={field.numeric ? 'none' : 'sentences'}
+                          autoCorrect={field.currency ? false : undefined}
                         />
                       )}
                     </View>
