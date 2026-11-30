@@ -3,6 +3,7 @@ import { ThemedView } from '@/components/themed-view';
 import Avatar2D, { type Avatar2DHandle } from '@/components/Avatar2D';
 import { useGoal } from '@/context/goal-context';
 import { API_URL } from '@/config';
+import i18n from '@/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -46,13 +47,17 @@ function isChallenge(value: unknown): value is Challenge {
   );
 }
 
-async function generateChallenges(goal: object): Promise<Challenge[]> {
+async function generateChallenges(
+  goal: object,
+  language: string,
+  currency: string | null,
+): Promise<Challenge[]> {
   const response = await fetch(`${API_URL}/api/challenges`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ goal }),
+    body: JSON.stringify({ goal, language, currency }),
   });
 
   if (!response.ok) {
@@ -69,6 +74,14 @@ async function generateChallenges(goal: object): Promise<Challenge[]> {
 export default function ChallengesScreen() {
   const { goal, isGoalLoaded, persistenceError } = useGoal();
   const { t } = useTranslation();
+  const language = i18n.language;
+  const currency =
+    goal?.type === 'finance' &&
+    typeof goal.monthlyIncomeCurrency === 'string'
+      ? goal.monthlyIncomeCurrency
+      : goal?.type === 'finance' && typeof goal.savingsGoalCurrency === 'string'
+        ? goal.savingsGoalCurrency
+        : null;
   const avatarRef = useRef<Avatar2DHandle>(null);
   const completedChallengeIds = useRef(new Set<number>());
   const completedCountRef = useRef(0);
@@ -77,7 +90,7 @@ export default function ChallengesScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const challengeStorageKey = goal
-    ? `@levelup/challenges/${encodeURIComponent(JSON.stringify(goal))}`
+    ? `@levelup/challenges/${encodeURIComponent(JSON.stringify({ goal, language, currency }))}`
     : null;
   const today = new Date().toLocaleDateString(t('challenges.dateLocale'), {
     weekday: 'long',
@@ -124,7 +137,7 @@ export default function ChallengesScreen() {
           }
           data = parsed;
         } else {
-          data = await generateChallenges(selectedGoal);
+          data = await generateChallenges(selectedGoal, language, currency);
           if (isActive) {
             setChallenges(data);
           }
@@ -176,7 +189,7 @@ export default function ChallengesScreen() {
     return () => {
       isActive = false;
     };
-  }, [goal, isGoalLoaded, persistenceError, challengeStorageKey, t]);
+  }, [goal, isGoalLoaded, persistenceError, challengeStorageKey, language, currency, t]);
 
   async function refreshChallenges() {
     if (!goal || !challengeStorageKey) return;
@@ -184,7 +197,7 @@ export default function ChallengesScreen() {
     setIsRefreshing(true);
     setErrorMessage(null);
     try {
-      const nextChallenges = await generateChallenges(goal);
+      const nextChallenges = await generateChallenges(goal, language, currency);
       setChallenges(nextChallenges);
       await AsyncStorage.setItem(challengeStorageKey, JSON.stringify(nextChallenges));
     } catch (error) {

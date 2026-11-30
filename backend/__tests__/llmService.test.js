@@ -90,6 +90,40 @@ describe("OpenRouter LLM service", () => {
     );
   });
 
+  test("uses the requested language and formats financial amounts in the requested currency", async () => {
+    const financeChallenges = challenges.map((challenge) => ({
+      ...challenge,
+      category: "SAVINGS",
+    }));
+    mockCreateCompletion.mockResolvedValue({
+      choices: [{ message: { content: JSON.stringify(financeChallenges) } }],
+    });
+
+    await expect(
+      generateChallenges({
+        goal: {
+          type: "finance",
+          monthlyIncome: 380000,
+          monthlyIncomeCurrency: "KZT",
+          savingsGoal: 50000,
+          savingsGoalCurrency: "KZT",
+          mainSpendingProblem: "Impulse purchases",
+        },
+        language: "kk",
+        currency: "KZT",
+      }),
+    ).resolves.toEqual(financeChallenges);
+
+    const prompt = mockCreateCompletion.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain(
+      "Generate the challenges in the following language: Kazakh (kk).",
+    );
+    expect(prompt).toContain(
+      "All monetary amounts must be in KZT. Do not use any other currency.",
+    );
+    expect(prompt).toContain('"monthlyIncomeWithCurrency":"380000 KZT"');
+  });
+
   test("preserves the single-challenge response format", async () => {
     mockCreateCompletion.mockResolvedValue({
       choices: [

@@ -13,6 +13,13 @@ const GOAL_CATEGORY_TERMS = {
   finance: ["finance", "budget", "savings", "spending", "money"],
   habit: ["habit", "quit", "recovery", "craving"],
 };
+const LANGUAGE_NAMES = {
+  en: "English",
+  ru: "Russian",
+  pl: "Polish",
+  kk: "Kazakh",
+  kz: "Kazakh",
+};
 let client;
 
 function getClient() {
@@ -118,6 +125,16 @@ async function generateChallenges(userData) {
   if (!goal || typeof goal !== "object" || Array.isArray(goal)) {
     throw new Error("A goal object is required.");
   }
+  const languageCode = String(userData?.language || "en")
+    .split(/[-_]/, 1)[0]
+    .toLowerCase();
+  const languageName = LANGUAGE_NAMES[languageCode] || LANGUAGE_NAMES.en;
+  const requestedCurrency = userData?.currency;
+  const currency =
+    typeof requestedCurrency === "string" &&
+    ["USD", "EUR", "PLN", "KZT", "RUB"].includes(requestedCurrency)
+      ? requestedCurrency
+      : null;
 
   let goalInstruction;
   let goalContext = { ...goal };
@@ -184,8 +201,23 @@ async function generateChallenges(userData) {
     ) {
       throw new Error("The finance goal contains invalid values.");
     }
+    if (currency) {
+      const incomeCurrency =
+        typeof goal.monthlyIncomeCurrency === "string"
+          ? goal.monthlyIncomeCurrency
+          : currency;
+      const savingsCurrency =
+        typeof goal.savingsGoalCurrency === "string"
+          ? goal.savingsGoalCurrency
+          : currency;
+      goalContext = {
+        ...goalContext,
+        monthlyIncomeWithCurrency: `${Number(goal.monthlyIncome)} ${incomeCurrency}`,
+        savingsGoalWithCurrency: `${Number(goal.savingsGoal)} ${savingsCurrency}`,
+      };
+    }
     goalInstruction =
-      "Finance goal: amounts may be in USD ($), EUR (€), PLN (zł), KZT (₸ or KZT), or RUB (руб). Respect the stated currency for each amount; do not assume different currencies are equivalent or convert between them. The original amount and currency are preserved in the display fields. Every challenge must strictly relate to this finance goal and be a specific, measurable one-day budgeting, spending-awareness, or savings action tailored to the stated spending problem and savings goal; do not include fitness, reading, or unrelated tasks. Use only FINANCE, BUDGET, SAVINGS, SPENDING, or MONEY as categories. Avoid guarantees and investment recommendations. This is not financial advice.";
+      "Finance goal: use the formatted monthly income and savings goal values as financial context. Do not convert or restate input values in a different currency. Every challenge must strictly relate to this finance goal and be a specific, measurable one-day budgeting, spending-awareness, or savings action tailored to the stated spending problem and savings goal; do not include fitness, reading, or unrelated tasks. Use only FINANCE, BUDGET, SAVINGS, SPENDING, or MONEY as categories. Avoid guarantees and investment recommendations. This is not financial advice.";
   } else if (goal.type === "habit") {
     if (
       typeof goal.habitName !== "string" ||
@@ -205,6 +237,11 @@ async function generateChallenges(userData) {
 
   const prompt = [
     "Create 4 to 6 personalized daily challenges using the user's information below.",
+    `Generate the challenges in the following language: ${languageName} (${languageCode}).`,
+    currency
+      ? `All monetary amounts must be in ${currency}. Do not use any other currency.`
+      : "Do not introduce a currency that is not explicitly present in user data. If the currency is unspecified, describe financial actions without currency amounts.",
+    "Write challenge titles and descriptions in the requested language; keep category values in the canonical English labels required for the selected goal.",
     "Every challenge must be specific, measurable, and doable in one day.",
     "Return only a valid JSON array with no prose or markdown.",
     'Each item must have exactly these fields: {"id": number, "category": string, "title": string, "description": string, "difficulty": "Easy" | "Medium" | "Hard", "xp": number, "done": false}.',

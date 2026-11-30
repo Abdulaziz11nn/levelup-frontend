@@ -48,8 +48,38 @@ app.post("/api/challenges", async (request, response) => {
     return;
   }
 
+  const { language, currency: requestedCurrency } = request.body;
+  const languageCode =
+    (typeof language === "string" ? language : "en")
+      .split(/[-_]/, 1)[0]
+      .toLowerCase();
+  if (!["en", "ru", "pl", "kk", "kz"].includes(languageCode)) {
+    response.status(400).json({ error: "A supported language is required." });
+    return;
+  }
+  const goal = request.body.goal;
+  const currency =
+    requestedCurrency ??
+    (typeof goal.monthlyIncomeCurrency === "string"
+      ? goal.monthlyIncomeCurrency
+      : typeof goal.savingsGoalCurrency === "string"
+        ? goal.savingsGoalCurrency
+        : null);
+  if (
+    currency !== null &&
+    currency !== undefined &&
+    !["USD", "EUR", "PLN", "KZT", "RUB"].includes(currency)
+  ) {
+    response.status(400).json({ error: "A supported currency is required." });
+    return;
+  }
+
   try {
-    const challenges = await generateChallenges({ goal: request.body.goal });
+    const challenges = await generateChallenges({
+      goal: request.body.goal,
+      language: languageCode,
+      currency: currency ?? null,
+    });
     const client = await pool.connect();
     const savedChallenges = [];
     try {
