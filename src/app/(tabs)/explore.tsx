@@ -610,6 +610,11 @@ export default function ChallengesScreen() {
                           <ThemedText style={styles.cardDesc}>{challenge.description}</ThemedText>
                           <View style={styles.challengeFooter}>
                             <ThemedText style={styles.xpBadge}>⚡ +{challenge.xp} XP</ThemedText>
+                            {challenge.done ? (
+                              <ThemedText style={styles.completedBadge}>
+                                {t('challenges.done')}
+                              </ThemedText>
+                            ) : null}
                           </View>
                           <GradientButton
                             label={
@@ -637,7 +642,7 @@ export default function ChallengesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: FitnessColors.background,
+    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,
@@ -969,7 +974,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   challengeCardDone: {
-    opacity: 0.82,
+    opacity: 0.72,
   },
   categoryStripe: {
     position: 'absolute',
@@ -1027,6 +1032,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#FFF7E6',
     color: '#B45309',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  completedBadge: {
+    overflow: 'hidden',
+    borderRadius: 12,
+    backgroundColor: '#EAF8EE',
+    color: FitnessColors.green,
     paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 12,

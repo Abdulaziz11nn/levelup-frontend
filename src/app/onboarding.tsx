@@ -15,7 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LanguageSwitcher } from '@/components/language-switcher';
 
@@ -157,6 +157,7 @@ const numericFields = new Set([
 export default function OnboardingScreen() {
   const { saveGoal, isGoalLoaded } = useGoal();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [selectedGoal, setSelectedGoal] = useState<GoalType | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -239,7 +240,10 @@ export default function OnboardingScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: Math.max(insets.bottom, 32) },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -352,7 +356,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: FitnessColors.background,
+    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,

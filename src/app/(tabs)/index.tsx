@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { persistAppLanguage, supportedLanguages, type AppLanguage } from '@/i18n';
 
@@ -21,6 +21,7 @@ const languageLabels: Record<AppLanguage, string> = {
 export default function HomeScreen() {
   const { goal, isGoalLoaded, persistenceError } = useGoal();
   const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [isChangingLanguage, setIsChangingLanguage] = useState(false);
   const [languageChangeError, setLanguageChangeError] = useState<string | null>(null);
 
@@ -99,7 +100,10 @@ export default function HomeScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Math.max(insets.bottom, 24) },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.languageRow}>
@@ -142,7 +146,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: FitnessColors.background,
+    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,

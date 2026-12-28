@@ -402,7 +402,7 @@ function ActivityWaveChart({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: FitnessColors.background,
+    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,
