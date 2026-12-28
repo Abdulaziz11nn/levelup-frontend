@@ -1,6 +1,6 @@
 import { FitnessCard, GradientButton, ProgressBar } from '@/components/fitness-ui';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { FitnessBackground } from '@/components/fitness-background';
 import { FitnessColors } from '@/constants/fitness';
 import { useGoal } from '@/context/goal-context';
 import i18n from '@/i18n';
@@ -184,7 +184,7 @@ export default function ActivityScreen() {
   const recentChallenges = challenges.slice(-4).reverse();
 
   return (
-    <ThemedView style={styles.container}>
+    <FitnessBackground style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -294,7 +294,7 @@ export default function ActivityScreen() {
           </View>
         </ScrollView>
       </SafeAreaView>
-    </ThemedView>
+    </FitnessBackground>
   );
 }
 
@@ -402,7 +402,6 @@ function ActivityWaveChart({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,

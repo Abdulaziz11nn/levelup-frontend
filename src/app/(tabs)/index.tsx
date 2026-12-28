@@ -1,5 +1,5 @@
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { FitnessBackground } from '@/components/fitness-background';
 import { WelcomeCharacter } from '@/components/welcome-character';
 import { FitnessColors } from '@/constants/fitness';
 import { useGoal } from '@/context/goal-context';
@@ -84,7 +84,7 @@ export default function HomeScreen() {
 
   if (!isGoalLoaded) {
     return (
-      <ThemedView style={styles.container}>
+      <FitnessBackground style={styles.container}>
         <SafeAreaView style={styles.safeArea}>
           {languageSwitcher}
           {languageChangeFeedback}
@@ -92,17 +92,17 @@ export default function HomeScreen() {
             <ActivityIndicator color={FitnessColors.orange} />
           </View>
         </SafeAreaView>
-      </ThemedView>
+      </FitnessBackground>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <FitnessBackground style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: Math.max(insets.bottom, 24) },
+            { paddingBottom: Math.max(insets.bottom, 24) + 24 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -139,14 +139,13 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
-    </ThemedView>
+    </FitnessBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,

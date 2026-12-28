@@ -1,4 +1,5 @@
 import { NativeTabs } from 'expo-router/native-tabs';
+import { usePathname } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -8,10 +9,12 @@ import { Colors } from '@/constants/theme';
 export default function AppTabs() {
   const scheme = useColorScheme();
   const { t } = useTranslation();
+  const isWelcome = usePathname() === '/';
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
   return (
     <NativeTabs
+      hidden={isWelcome}
       backgroundColor={colors.background}
       indicatorColor={FitnessColors.orange}
       labelStyle={{ selected: { color: FitnessColors.orange } }}>

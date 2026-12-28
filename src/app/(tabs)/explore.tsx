@@ -1,5 +1,5 @@
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { FitnessBackground } from '@/components/fitness-background';
 import Avatar2D, { type Avatar2DHandle } from '@/components/Avatar2D';
 import { FitnessCard, GradientButton, ProgressBar, ProgressRing } from '@/components/fitness-ui';
 import { FitnessColors } from '@/constants/fitness';
@@ -386,7 +386,7 @@ export default function ChallengesScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <FitnessBackground style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -635,14 +635,13 @@ export default function ChallengesScreen() {
           </View>
         </ScrollView>
       </SafeAreaView>
-    </ThemedView>
+    </FitnessBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,

@@ -1,5 +1,5 @@
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { FitnessBackground } from '@/components/fitness-background';
 import { FitnessColors } from '@/constants/fitness';
 import { useGoal, type Goal, type GoalType } from '@/context/goal-context';
 import { router } from 'expo-router';
@@ -233,7 +233,7 @@ export default function OnboardingScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <FitnessBackground style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           style={styles.keyboardArea}
@@ -349,14 +349,13 @@ export default function OnboardingScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </ThemedView>
+    </FitnessBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E5E7EB',
   },
   safeArea: {
     flex: 1,

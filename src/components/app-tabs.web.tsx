@@ -6,6 +6,7 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
+import { usePathname } from 'expo-router';
 import { Pressable, View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -16,19 +17,22 @@ import { ThemedView } from './themed-view';
 
 export default function AppTabs() {
   const { t } = useTranslation();
+  const isWelcome = usePathname() === '/';
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
-      <TabList asChild>
-        <CustomTabList>
-          <TabTrigger name="home" href="/(tabs)" asChild>
-            <TabButton>{t('navigation.home')}</TabButton>
-          </TabTrigger>
-          <TabTrigger name="explore" href="/(tabs)/explore" asChild>
-            <TabButton>{t('navigation.explore')}</TabButton>
-          </TabTrigger>
-        </CustomTabList>
-      </TabList>
+      {!isWelcome ? (
+        <TabList asChild>
+          <CustomTabList>
+            <TabTrigger name="home" href="/(tabs)" asChild>
+              <TabButton>{t('navigation.home')}</TabButton>
+            </TabTrigger>
+            <TabTrigger name="explore" href="/(tabs)/explore" asChild>
+              <TabButton>{t('navigation.explore')}</TabButton>
+            </TabTrigger>
+          </CustomTabList>
+        </TabList>
+      ) : null}
     </Tabs>
   );
 }
