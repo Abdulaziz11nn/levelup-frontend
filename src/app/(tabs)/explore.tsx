@@ -48,6 +48,7 @@ const difficultyColor: Record<string, string> = {
 const COMPLETED_COUNT_STORAGE_KEY = '@levelup/completed-challenge-count';
 const MAX_CHALLENGE_REQUEST_ATTEMPTS = 3;
 const CHALLENGE_RETRY_DELAY_MS = 3000;
+const XP_ANIMATION_DURATION_MS = 3000;
 const CATEGORY_COLORS: Record<string, string> = {
   Reading: FitnessColors.blue,
   Finance: FitnessColors.green,
@@ -144,6 +145,7 @@ export default function ChallengesScreen() {
         : null;
   const completedChallengeIds = useRef(new Set<number>());
   const completedCountRef = useRef(0);
+  const avatarAnimationTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -153,6 +155,7 @@ export default function ChallengesScreen() {
   const [activityError, setActivityError] = useState<string | null>(null);
   const [completedChallengeCount, setCompletedChallengeCount] = useState(0);
   const [avatarAnimationKey, setAvatarAnimationKey] = useState(0);
+  const [isAvatarAnimating, setIsAvatarAnimating] = useState(false);
   const challengeStorageKey = goal
     ? `@levelup/challenges/${encodeURIComponent(JSON.stringify({ goal, language, currency }))}`
     : null;
@@ -200,6 +203,15 @@ export default function ChallengesScreen() {
       day: date.getDate(),
     };
   });
+
+  useEffect(
+    () => () => {
+      if (avatarAnimationTimeout.current !== null) {
+        clearTimeout(avatarAnimationTimeout.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     let isActive = true;
@@ -356,7 +368,6 @@ export default function ChallengesScreen() {
     if (completedChallengeIds.current.has(id)) return;
 
     completedChallengeIds.current.add(id);
-    setAvatarAnimationKey((current) => current + 1);
     const nextCompletedCount = completedCountRef.current + 1;
     completedCountRef.current = nextCompletedCount;
     setCompletedChallengeCount(nextCompletedCount);
@@ -373,6 +384,15 @@ export default function ChallengesScreen() {
         ),
         recordChallengeCompletion(selectedChallenge.xp),
       ]);
+      setIsAvatarAnimating(true);
+      setAvatarAnimationKey((current) => current + 1);
+      if (avatarAnimationTimeout.current !== null) {
+        clearTimeout(avatarAnimationTimeout.current);
+      }
+      avatarAnimationTimeout.current = setTimeout(() => {
+        avatarAnimationTimeout.current = null;
+        setIsAvatarAnimating(false);
+      }, XP_ANIMATION_DURATION_MS);
       setActivityEntries(await loadDailyActivity());
       setActivityError(null);
     } catch (error) {
@@ -405,7 +425,11 @@ export default function ChallengesScreen() {
                 <ThemedText style={styles.subtitle}>{t('dashboard.feelToday')}</ThemedText>
               </View>
               <View style={styles.avatar}>
-                <WelcomeCharacter key={avatarAnimationKey} size={66} />
+                <WelcomeCharacter
+                  key={avatarAnimationKey}
+                  size={66}
+                  isAnimating={isAvatarAnimating}
+                />
               </View>
             </View>
 
