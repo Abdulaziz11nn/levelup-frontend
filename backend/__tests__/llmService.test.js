@@ -71,16 +71,32 @@ describe("OpenRouter LLM service", () => {
     }
   });
 
-  test("requests OpenRouter and preserves the frontend difficulty format", async () => {
-    mockCreateCompletion.mockResolvedValue({
-      choices: [{ message: { content: JSON.stringify(challenges) } }],
-    });
+  test("includes distinctness rules and only the ten most recent titles in its prompts", async () => {
+    const challengeBatches = [
+      challenges,
+      ...["Second", "Third", "Fourth", "Fifth"].map((prefix) =>
+        challenges.map((challenge, index) => ({
+          ...challenge,
+          title: `${prefix} challenge ${index + 1}`,
+        })),
+      ),
+    ];
+    for (const batch of challengeBatches) {
+      mockCreateCompletion.mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(batch) } }],
+      });
+    }
 
     await expect(
       generateChallenges({
         goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
       }),
     ).resolves.toEqual(normalizedChallenges);
+    for (let index = 1; index < challengeBatches.length; index += 1) {
+      await generateChallenges({
+        goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+      });
+    }
 
     expect(OpenAI).toHaveBeenCalledWith({
       baseURL: "https://openrouter.ai/api/v1",
@@ -94,7 +110,13 @@ describe("OpenRouter LLM service", () => {
     );
     const prompt = mockCreateCompletion.mock.calls[0][0].messages[1].content;
     expect(prompt).toContain(
-      "Each challenge must be distinct in activity. Do not generate two challenges that describe the same task in different words.",
+      "Each challenge must be distinct in activity and wording. Do not generate two challenges that describe the same task, even with different numbers (e.g. 'Read 4 pages' and 'Read 6 pages' are the SAME task and must NOT both appear).",
+    );
+    expect(prompt).toContain(
+      "Vary the type of activity across challenges: mix reading, writing, planning, reflecting, discussing, and applying. Do not generate more than one challenge of the same type.",
+    );
+    expect(prompt).toContain(
+      "Do not use generic templates like 'Read N pages' or 'Read for N minutes'. Each challenge must describe a specific, concrete activity.",
     );
     expect(prompt).toContain(
       "Use only these categories: Reading, Finance, Health, Productivity. Do not invent new category names.",
@@ -103,6 +125,22 @@ describe("OpenRouter LLM service", () => {
       "XP must be proportional to difficulty: easy = 10-20, medium = 25-40, hard = 50-80. Do not assign random XP.",
     );
     expect(prompt).toContain('"difficulty": "easy" | "medium" | "hard"');
+
+    const secondPrompt = mockCreateCompletion.mock.calls[1][0].messages[1].content;
+    expect(secondPrompt).toContain(
+      `Do not repeat any of these previously generated challenges: ${JSON.stringify(
+        challenges.map((challenge) => challenge.title),
+      )}. If a challenge is similar in meaning to any of them, replace it with a different activity.`,
+    );
+    const lastTenTitles = challengeBatches
+      .slice(1, 4)
+      .flatMap((batch) => batch.map((challenge) => challenge.title))
+      .slice(-10);
+    expect(mockCreateCompletion.mock.calls[4][0].messages[1].content).toContain(
+      `Do not repeat any of these previously generated challenges: ${JSON.stringify(
+        lastTenTitles,
+      )}. If a challenge is similar in meaning to any of them, replace it with a different activity.`,
+    );
   });
 
   test("rejects XP values outside the selected difficulty range", async () => {

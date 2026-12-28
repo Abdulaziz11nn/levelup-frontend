@@ -31,7 +31,21 @@ const LANGUAGE_NAMES = {
   kk: "Kazakh",
   kz: "Kazakh",
 };
+const MAX_RECENT_CHALLENGE_TITLES = 10;
+const recentChallengeTitles = [];
 let client;
+
+function rememberChallengeTitles(challenges) {
+  recentChallengeTitles.push(
+    ...challenges.map((challenge) => challenge.title.trim()),
+  );
+  if (recentChallengeTitles.length > MAX_RECENT_CHALLENGE_TITLES) {
+    recentChallengeTitles.splice(
+      0,
+      recentChallengeTitles.length - MAX_RECENT_CHALLENGE_TITLES,
+    );
+  }
+}
 
 function getClient() {
   const apiKey = process.env.GROQ_API_KEY;
@@ -266,7 +280,10 @@ async function generateChallenges(userData) {
       ? `All monetary amounts must be in ${currency}. Do not use any other currency.`
       : "Do not introduce a currency that is not explicitly present in user data. If the currency is unspecified, describe financial actions without currency amounts.",
     "Write challenge titles and descriptions in the requested language; keep category values in the canonical English labels required for the selected goal.",
-    "Each challenge must be distinct in activity. Do not generate two challenges that describe the same task in different words.",
+    "Each challenge must be distinct in activity and wording. Do not generate two challenges that describe the same task, even with different numbers (e.g. 'Read 4 pages' and 'Read 6 pages' are the SAME task and must NOT both appear).",
+    "Vary the type of activity across challenges: mix reading, writing, planning, reflecting, discussing, and applying. Do not generate more than one challenge of the same type.",
+    "Do not use generic templates like 'Read N pages' or 'Read for N minutes'. Each challenge must describe a specific, concrete activity.",
+    `Do not repeat any of these previously generated challenges: ${JSON.stringify(recentChallengeTitles)}. If a challenge is similar in meaning to any of them, replace it with a different activity.`,
     "Use only these categories: Reading, Finance, Health, Productivity. Do not invent new category names.",
     "XP must be proportional to difficulty: easy = 10-20, medium = 25-40, hard = 50-80. Do not assign random XP.",
     "Every challenge must be specific, measurable, and doable in one day.",
@@ -296,6 +313,7 @@ async function generateChallenges(userData) {
     const mismatches = findGoalCategoryMismatches(challenges, goal.type);
 
     if (mismatches.length === 0) {
+      rememberChallengeTitles(challenges);
       return challenges;
     }
 
