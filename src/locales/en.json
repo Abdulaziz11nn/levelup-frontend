@@ -85,6 +85,7 @@
     "today": "Today's Challenges",
     "earnedToday": "⚡ {{xp}} XP earned today",
     "refresh": "Refresh challenges",
+    "serverWaking": "The server is waking up, please wait...",
     "loadError": "Could not load challenges from the server: {{error}}",
     "none": "No challenges are available.",
     "markDone": "Mark as Done",
@@ -96,6 +97,7 @@
     },
     "errors": {
       "loadFailed": "Unable to load challenges. Please try again.",
+      "connectionFailed": "The server couldn't be reached after several attempts. Please try again in a moment.",
       "refreshFailed": "Unable to refresh challenges.",
       "saveFailed": "Unable to save challenge progress."
     },

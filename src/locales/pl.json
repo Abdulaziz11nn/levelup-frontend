@@ -85,6 +85,7 @@
     "today": "Dzisiejsze wyzwania",
     "earnedToday": "⚡ Zdobyte dzisiaj XP: {{xp}}",
     "refresh": "Odśwież wyzwania",
+    "serverWaking": "Serwer się uruchamia, proszę czekać...",
     "loadError": "Nie udało się pobrać wyzwań z serwera: {{error}}",
     "none": "Brak dostępnych wyzwań.",
     "markDone": "Oznacz jako wykonane",
@@ -96,6 +97,7 @@
     },
     "errors": {
       "loadFailed": "Nie udało się wczytać wyzwań. Spróbuj ponownie.",
+      "connectionFailed": "Nie udało się połączyć z serwerem mimo kilku prób. Spróbuj ponownie za chwilę.",
       "refreshFailed": "Nie udało się odświeżyć wyzwań.",
       "saveFailed": "Nie udało się zapisać postępu."
     },

@@ -29,6 +29,20 @@ const difficultyColor: Record<string, string> = {
   Hard: '#FF4444',
 };
 const COMPLETED_COUNT_STORAGE_KEY = '@levelup/completed-challenge-count';
+const MAX_CHALLENGE_REQUEST_ATTEMPTS = 3;
+const CHALLENGE_RETRY_DELAY_MS = 3000;
+
+class ChallengeNetworkError extends Error {}
+
+function isNetworkError(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error &&
+      /^(failed to fetch|network request failed|networkerror when attempting to fetch resource\.)$/i.test(
+        error.message,
+      ))
+  );
+}
 
 function isChallenge(value: unknown): value is Challenge {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -51,14 +65,34 @@ async function generateChallenges(
   goal: object,
   language: string,
   currency: string | null,
+  onRetry?: () => void,
 ): Promise<Challenge[]> {
-  const response = await fetch(`${API_URL}/api/challenges`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ goal, language, currency }),
-  });
+  let response: Response | undefined;
+  for (let attempt = 1; attempt <= MAX_CHALLENGE_REQUEST_ATTEMPTS; attempt += 1) {
+    try {
+      response = await fetch(`${API_URL}/api/challenges`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ goal, language, currency }),
+      });
+      break;
+    } catch (error) {
+      if (!isNetworkError(error)) {
+        throw error;
+      }
+      if (attempt === MAX_CHALLENGE_REQUEST_ATTEMPTS) {
+        throw new ChallengeNetworkError();
+      }
+      onRetry?.();
+      await new Promise((resolve) => setTimeout(resolve, CHALLENGE_RETRY_DELAY_MS));
+    }
+  }
+
+  if (!response) {
+    throw new Error('The challenge request did not return a response.');
+  }
 
   if (!response.ok) {
     throw new Error(`Challenge request failed with status ${response.status}.`);
@@ -88,6 +122,7 @@ export default function ChallengesScreen() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const challengeStorageKey = goal
     ? `@levelup/challenges/${encodeURIComponent(JSON.stringify({ goal, language, currency }))}`
@@ -137,7 +172,11 @@ export default function ChallengesScreen() {
           }
           data = parsed;
         } else {
-          data = await generateChallenges(selectedGoal, language, currency);
+          data = await generateChallenges(selectedGoal, language, currency, () => {
+            if (isActive) {
+              setIsRetrying(true);
+            }
+          });
           if (isActive) {
             setChallenges(data);
           }
@@ -172,13 +211,16 @@ export default function ChallengesScreen() {
       } catch (error) {
         if (isActive) {
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : t('challenges.errors.loadFailed'),
+            error instanceof ChallengeNetworkError
+              ? t('challenges.errors.connectionFailed')
+              : error instanceof Error
+                ? error.message
+                : t('challenges.errors.loadFailed'),
           );
         }
       } finally {
         if (isActive) {
+          setIsRetrying(false);
           setIsLoading(false);
         }
       }
@@ -197,14 +239,21 @@ export default function ChallengesScreen() {
     setIsRefreshing(true);
     setErrorMessage(null);
     try {
-      const nextChallenges = await generateChallenges(goal, language, currency);
+      const nextChallenges = await generateChallenges(goal, language, currency, () => {
+        setIsRetrying(true);
+      });
       setChallenges(nextChallenges);
       await AsyncStorage.setItem(challengeStorageKey, JSON.stringify(nextChallenges));
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : t('challenges.errors.refreshFailed'),
+        error instanceof ChallengeNetworkError
+          ? t('challenges.errors.connectionFailed')
+          : error instanceof Error
+            ? error.message
+            : t('challenges.errors.refreshFailed'),
       );
     } finally {
+      setIsRetrying(false);
       setIsRefreshing(false);
     }
   }
@@ -272,6 +321,11 @@ export default function ChallengesScreen() {
               </ThemedText>
             )}
           </TouchableOpacity>
+          {isRetrying ? (
+            <ThemedText style={styles.retryMessage}>
+              {t('challenges.serverWaking')}
+            </ThemedText>
+          ) : null}
         </View>
 
         <ScrollView
@@ -386,6 +440,12 @@ const styles = StyleSheet.create({
   },
   errorMessage: {
     color: '#FF8A8A',
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  retryMessage: {
+    color: '#FFA500',
     fontSize: 14,
     lineHeight: 20,
     marginBottom: 16,
