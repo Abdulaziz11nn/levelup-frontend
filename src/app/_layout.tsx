@@ -1,14 +1,35 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
 
 import { GoalProvider } from '@/context/goal-context';
+import { FitnessColors } from '@/constants/fitness';
 import { i18nReady } from '@/i18n';
+import { finishActiveUsageSession, startActiveUsageSession } from '@/utils/app-usage';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [isI18nReady, setIsI18nReady] = useState(false);
   const [initializationError, setInitializationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    startActiveUsageSession();
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        startActiveUsageSession();
+      } else {
+        void finishActiveUsageSession().catch((error: unknown) => {
+          console.error('Failed to save active app usage time.', error);
+        });
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      void finishActiveUsageSession().catch((error: unknown) => {
+        console.error('Failed to save active app usage time.', error);
+      });
+    };
+  }, []);
 
   useEffect(() => {
     let isActive = true;
@@ -41,7 +62,7 @@ export default function RootLayout() {
 
   return (
     <GoalProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={DefaultTheme}>
         <Stack screenOptions={{ headerShown: false }} />
       </ThemeProvider>
     </GoalProvider>
@@ -53,6 +74,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0a0a1a',
+    backgroundColor: FitnessColors.background,
   },
 });

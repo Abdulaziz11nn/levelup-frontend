@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { FitnessColors } from '@/constants/fitness';
 import { Colors } from '@/constants/theme';
 
 export default function AppTabs() {
@@ -12,8 +13,8 @@ export default function AppTabs() {
   return (
     <NativeTabs
       backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      indicatorColor={FitnessColors.orange}
+      labelStyle={{ selected: { color: FitnessColors.orange } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{t('navigation.home')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

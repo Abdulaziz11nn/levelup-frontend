@@ -1,5 +1,6 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { FitnessColors } from '@/constants/fitness';
 import { useGoal, type Goal, type GoalType } from '@/context/goal-context';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -351,7 +352,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a1a',
+    backgroundColor: FitnessColors.background,
   },
   safeArea: {
     flex: 1,
@@ -363,26 +364,29 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: 36,
     paddingBottom: 32,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
   languageSwitcher: {
     alignSelf: 'flex-end',
     marginBottom: 24,
   },
   eyebrow: {
-    color: '#00C896',
+    color: FitnessColors.orange,
     fontSize: 12,
     letterSpacing: 2,
     fontWeight: 'bold',
   },
   heading: {
-    color: '#fff',
+    color: FitnessColors.text,
     fontSize: 28,
     lineHeight: 36,
     fontWeight: 'bold',
     marginTop: 8,
   },
   subtitle: {
-    color: '#aaa',
+    color: FitnessColors.secondaryText,
     fontSize: 15,
     lineHeight: 22,
     marginTop: 6,
@@ -392,22 +396,27 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   goalCard: {
-    backgroundColor: '#111130',
-    borderRadius: 16,
+    backgroundColor: FitnessColors.card,
+    borderRadius: 24,
     padding: 22,
     borderWidth: 1,
-    borderColor: '#222244',
+    borderColor: FitnessColors.border,
     gap: 8,
     minHeight: 112,
     justifyContent: 'center',
+    shadowColor: '#111827',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.055,
+    shadowRadius: 14,
+    elevation: 2,
   },
   goalTitle: {
-    color: '#fff',
+    color: FitnessColors.text,
     fontSize: 20,
     fontWeight: 'bold',
   },
   goalDescription: {
-    color: '#aaa',
+    color: FitnessColors.secondaryText,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -419,7 +428,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   backText: {
-    color: '#00C896',
+    color: FitnessColors.orange,
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -427,18 +436,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    color: '#fff',
+    color: FitnessColors.text,
     fontSize: 14,
     fontWeight: 'bold',
   },
   input: {
-    backgroundColor: '#111130',
-    borderRadius: 12,
+    backgroundColor: FitnessColors.card,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#222244',
+    borderColor: FitnessColors.border,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    color: '#fff',
+    color: FitnessColors.text,
     fontSize: 16,
   },
   choices: {
@@ -447,33 +456,33 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   choice: {
-    backgroundColor: '#111130',
-    borderColor: '#222244',
+    backgroundColor: FitnessColors.card,
+    borderColor: FitnessColors.border,
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 12,
   },
   choiceSelected: {
-    backgroundColor: '#003d31',
-    borderColor: '#00C896',
+    backgroundColor: '#FFF0E9',
+    borderColor: FitnessColors.orange,
   },
   choiceText: {
-    color: '#aaa',
+    color: FitnessColors.secondaryText,
     textTransform: 'capitalize',
     fontSize: 14,
   },
   choiceTextSelected: {
-    color: '#00C896',
+    color: FitnessColors.orange,
     fontWeight: 'bold',
   },
   error: {
-    color: '#FF6B6B',
+    color: FitnessColors.red,
     fontSize: 14,
   },
   submitButton: {
-    backgroundColor: '#00C896',
-    borderRadius: 14,
+    backgroundColor: FitnessColors.orange,
+    borderRadius: 18,
     paddingVertical: 17,
     alignItems: 'center',
     marginTop: 4,
@@ -482,7 +491,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   submitText: {
-    color: '#000',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
     letterSpacing: 1,

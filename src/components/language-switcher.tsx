@@ -3,6 +3,7 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { setAppLanguage, supportedLanguages, type AppLanguage } from '@/i18n';
+import { FitnessColors } from '@/constants/fitness';
 
 import { ThemedText } from './themed-text';
 
@@ -68,30 +69,30 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   option: {
-    minWidth: 36,
-    minHeight: 36,
+    minWidth: 40,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#33334f',
-    backgroundColor: '#111130',
+    borderColor: FitnessColors.border,
+    backgroundColor: FitnessColors.card,
   },
   optionSelected: {
-    borderColor: '#00C896',
-    backgroundColor: '#003d31',
+    borderColor: FitnessColors.orange,
+    backgroundColor: '#FFF0E9',
   },
   optionText: {
-    color: '#aaa',
+    color: FitnessColors.secondaryText,
     fontSize: 11,
     fontWeight: 'bold',
   },
   optionTextSelected: {
-    color: '#00C896',
+    color: FitnessColors.orange,
   },
   error: {
     maxWidth: 220,
-    color: '#FF8A8A',
+    color: FitnessColors.red,
     fontSize: 11,
     textAlign: 'right',
   },

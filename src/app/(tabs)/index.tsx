@@ -1,11 +1,12 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import Avatar2D from '@/components/Avatar2D';
+import { WelcomeCharacter } from '@/components/welcome-character';
+import { FitnessColors } from '@/constants/fitness';
 import { useGoal } from '@/context/goal-context';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { persistAppLanguage, supportedLanguages, type AppLanguage } from '@/i18n';
@@ -87,7 +88,7 @@ export default function HomeScreen() {
           {languageSwitcher}
           {languageChangeFeedback}
           <View style={styles.loading}>
-            <ActivityIndicator color="#00C896" />
+            <ActivityIndicator color={FitnessColors.orange} />
           </View>
         </SafeAreaView>
       </ThemedView>
@@ -97,32 +98,27 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        {languageSwitcher}
-        {languageChangeFeedback}
-
-        <View style={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.languageRow}>
+            {languageSwitcher}
+            {languageChangeFeedback}
+          </View>
+          <View style={styles.decorations} pointerEvents="none">
+            <View style={styles.orangeCircle} />
+            <View style={styles.yellowCircle} />
+            <View style={[styles.leaf, styles.leafLeft]} />
+            <View style={[styles.leaf, styles.leafRight]} />
+          </View>
           <View style={styles.hero}>
-            <ThemedText style={styles.emoji}>⚡</ThemedText>
-            <Avatar2D size={128} />
-            <ThemedText style={styles.title}>LEVELUP</ThemedText>
-            <ThemedText style={styles.subtitle}>{t('home.subtitle')}</ThemedText>
+            <ThemedText style={styles.brand}>LEVELUP</ThemedText>
+            <WelcomeCharacter size={230} />
+            <ThemedText style={styles.title}>{t('home.welcomeTitle')}</ThemedText>
+            <ThemedText style={styles.subtitle}>{t('home.welcomeSubtitle')}</ThemedText>
+            <ThemedText style={styles.tagline}>{t('home.tagline')}</ThemedText>
           </View>
-
-          <View style={styles.badges}>
-            <View style={styles.badge}>
-              <ThemedText style={styles.badgeText}>{t('home.sport')}</ThemedText>
-            </View>
-            <View style={styles.badge}>
-              <ThemedText style={styles.badgeText}>{t('home.mind')}</ThemedText>
-            </View>
-            <View style={styles.badge}>
-              <ThemedText style={styles.badgeText}>{t('home.food')}</ThemedText>
-            </View>
-          </View>
-
-          <ThemedText style={styles.tagline}>
-            {t('home.tagline')}
-          </ThemedText>
 
           {persistenceError ? (
             <ThemedText style={styles.persistenceError}>
@@ -130,10 +126,14 @@ export default function HomeScreen() {
             </ThemedText>
           ) : null}
 
-          <TouchableOpacity style={styles.button} onPress={() => router.push('/onboarding')}>
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => router.push('/onboarding')}
+            accessibilityRole="button"
+          >
             <ThemedText style={styles.buttonText}>{t('home.start')}</ThemedText>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -142,12 +142,17 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a1a',
+    backgroundColor: FitnessColors.background,
   },
   safeArea: {
     flex: 1,
     alignItems: 'stretch',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
+  },
+  languageRow: {
+    width: '100%',
+    alignItems: 'center',
+    paddingTop: 8,
   },
   languageSwitcher: {
     width: '100%',
@@ -161,33 +166,38 @@ const styles = StyleSheet.create({
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#33334f',
-    backgroundColor: '#111130',
+    borderColor: FitnessColors.border,
+    backgroundColor: FitnessColors.card,
   },
   languageButtonSelected: {
-    borderColor: '#00C896',
-    backgroundColor: '#003d31',
+    borderColor: FitnessColors.orange,
+    backgroundColor: '#FFF0E9',
   },
   languageButtonText: {
-    color: '#aaa',
+    color: FitnessColors.secondaryText,
     fontSize: 11,
     fontWeight: 'bold',
   },
   languageButtonTextSelected: {
-    color: '#00C896',
+    color: FitnessColors.orange,
   },
   languageChangeError: {
-    color: '#FF8A8A',
+    color: FitnessColors.red,
     fontSize: 11,
     textAlign: 'center',
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 24,
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    paddingBottom: 28,
+    gap: 20,
   },
   loading: {
     flex: 1,
@@ -196,62 +206,99 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    marginTop: 18,
   },
-  emoji: {
-    fontSize: 56,
+  brand: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    letterSpacing: 5,
+    color: FitnessColors.orange,
+    textAlign: 'center',
   },
   title: {
-    fontSize: 52,
-    fontWeight: 'bold',
-    letterSpacing: 6,
-    color: '#ffffff',
+    fontSize: 28,
+    lineHeight: 36,
+    fontWeight: '800',
+    color: FitnessColors.text,
     textAlign: 'center',
+    maxWidth: 520,
   },
   subtitle: {
-    fontSize: 11,
-    letterSpacing: 4,
-    color: '#00C896',
+    fontSize: 15,
+    color: FitnessColors.secondaryText,
     textAlign: 'center',
-  },
-  badges: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  badge: {
-    backgroundColor: '#111130',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#00C896',
-  },
-  badgeText: {
-    color: '#00C896',
-    fontSize: 12,
-    fontWeight: 'bold',
   },
   tagline: {
-    fontSize: 13,
-    color: '#888',
-    letterSpacing: 1,
+    fontSize: 14,
+    lineHeight: 21,
+    color: FitnessColors.secondaryText,
     textAlign: 'center',
+    maxWidth: 360,
+  },
+  decorations: {
+    ...StyleSheet.absoluteFill,
+    overflow: 'hidden',
   },
   persistenceError: {
-    color: '#FF8A8A',
+    color: FitnessColors.red,
     textAlign: 'center',
   },
+  orangeCircle: {
+    position: 'absolute',
+    top: 125,
+    left: -52,
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    backgroundColor: 'rgba(255,107,53,0.12)',
+  },
+  yellowCircle: {
+    position: 'absolute',
+    right: -34,
+    top: 265,
+    width: 86,
+    height: 86,
+    borderRadius: 43,
+    backgroundColor: 'rgba(250,204,21,0.22)',
+  },
+  leaf: {
+    position: 'absolute',
+    width: 30,
+    height: 54,
+    borderRadius: 30,
+    backgroundColor: 'rgba(34,197,94,0.55)',
+  },
+  leafLeft: {
+    left: 18,
+    bottom: 116,
+    transform: [{ rotate: '-35deg' }],
+  },
+  leafRight: {
+    right: 24,
+    bottom: 100,
+    transform: [{ rotate: '38deg' }],
+  },
   button: {
-    backgroundColor: '#00C896',
-    paddingHorizontal: 52,
-    paddingVertical: 18,
-    borderRadius: 32,
-    marginTop: 8,
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#111827',
+    paddingHorizontal: 28,
+    paddingVertical: 17,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: FitnessColors.yellow,
+    alignItems: 'center',
+    shadowColor: '#111827',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 4,
   },
   buttonText: {
-    color: '#000000',
+    color: FitnessColors.yellow,
     fontWeight: 'bold',
-    fontSize: 16,
-    letterSpacing: 2,
+    fontSize: 17,
+    letterSpacing: 1,
   },
 });
