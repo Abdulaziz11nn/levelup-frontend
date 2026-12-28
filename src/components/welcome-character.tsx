@@ -1,42 +1,51 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useRef } from 'react';
 import LottieView from 'lottie-react-native';
 import { StyleSheet, View } from 'react-native';
 import { withoutWhiteCanvasBackground } from '@/utils/transparent-lottie';
+import type { WelcomeCharacterHandle } from './welcome-character.types';
 
 type WelcomeCharacterProps = {
   size?: number;
-  isAnimating?: boolean;
+  autoPlay?: boolean;
+  loop?: boolean;
 };
 
 const workoutAnimation = withoutWhiteCanvasBackground(
   require('../../assets/animations/workout.json'),
 );
 
-export function WelcomeCharacter({
-  size = 220,
-  isAnimating = true,
-}: WelcomeCharacterProps) {
-  const animationRef = useRef<LottieView | null>(null);
+export const WelcomeCharacter = forwardRef<WelcomeCharacterHandle, WelcomeCharacterProps>(
+  function WelcomeCharacter({ size = 220, autoPlay = false, loop = false }, ref) {
+    const animationRef = useRef<LottieView | null>(null);
 
-  useEffect(() => {
-    if (!isAnimating) {
-      animationRef.current?.pause();
-      animationRef.current?.reset();
-    }
-  }, [isAnimating]);
+    useImperativeHandle(
+      ref,
+      () => ({
+        play: () => {
+          animationRef.current?.reset();
+          animationRef.current?.play();
+        },
+        pause: () => {
+          animationRef.current?.pause();
+          animationRef.current?.reset();
+        },
+      }),
+      [],
+    );
 
-  return (
-    <View style={[styles.container, { width: size, height: size }]}>
-      <LottieView
-        ref={animationRef}
-        source={workoutAnimation}
-        autoPlay={isAnimating}
-        loop={isAnimating}
-        style={StyleSheet.absoluteFill}
-      />
-    </View>
-  );
-}
+    return (
+      <View style={[styles.container, { width: size, height: size }]}>
+        <LottieView
+          ref={animationRef}
+          source={workoutAnimation}
+          autoPlay={autoPlay}
+          loop={loop}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+    );
+  },
+);
 
 const styles = StyleSheet.create({
   container: {

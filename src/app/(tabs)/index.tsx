@@ -117,7 +117,7 @@ export default function HomeScreen() {
           </View>
           <View style={styles.hero}>
             <ThemedText style={styles.brand}>LEVELUP</ThemedText>
-            <WelcomeCharacter size={230} />
+            <WelcomeCharacter size={230} autoPlay loop />
             <ThemedText style={styles.title}>{t('home.welcomeTitle')}</ThemedText>
             <ThemedText style={styles.subtitle}>{t('home.welcomeSubtitle')}</ThemedText>
             <ThemedText style={styles.tagline}>{t('home.tagline')}</ThemedText>

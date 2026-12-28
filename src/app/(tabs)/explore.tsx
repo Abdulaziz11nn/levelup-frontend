@@ -2,6 +2,7 @@ import { ThemedText } from '@/components/themed-text';
 import { FitnessBackground } from '@/components/fitness-background';
 import { FitnessCard, GradientButton, ProgressBar, ProgressRing } from '@/components/fitness-ui';
 import { WelcomeCharacter } from '@/components/welcome-character';
+import type { WelcomeCharacterHandle } from '@/components/welcome-character.types';
 import { FitnessColors } from '@/constants/fitness';
 import { useGoal } from '@/context/goal-context';
 import { API_URL } from '@/config';
@@ -146,6 +147,7 @@ export default function ChallengesScreen() {
   const completedChallengeIds = useRef(new Set<number>());
   const completedCountRef = useRef(0);
   const avatarAnimationTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const avatarAnimationRef = useRef<WelcomeCharacterHandle | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -154,8 +156,6 @@ export default function ChallengesScreen() {
   const [activityEntries, setActivityEntries] = useState<DailyActivity[]>([]);
   const [activityError, setActivityError] = useState<string | null>(null);
   const [completedChallengeCount, setCompletedChallengeCount] = useState(0);
-  const [avatarAnimationKey, setAvatarAnimationKey] = useState(0);
-  const [isAvatarAnimating, setIsAvatarAnimating] = useState(false);
   const challengeStorageKey = goal
     ? `@levelup/challenges/${encodeURIComponent(JSON.stringify({ goal, language, currency }))}`
     : null;
@@ -384,14 +384,13 @@ export default function ChallengesScreen() {
         ),
         recordChallengeCompletion(selectedChallenge.xp),
       ]);
-      setIsAvatarAnimating(true);
-      setAvatarAnimationKey((current) => current + 1);
       if (avatarAnimationTimeout.current !== null) {
         clearTimeout(avatarAnimationTimeout.current);
       }
+      avatarAnimationRef.current?.play();
       avatarAnimationTimeout.current = setTimeout(() => {
         avatarAnimationTimeout.current = null;
-        setIsAvatarAnimating(false);
+        avatarAnimationRef.current?.pause();
       }, XP_ANIMATION_DURATION_MS);
       setActivityEntries(await loadDailyActivity());
       setActivityError(null);
@@ -426,9 +425,10 @@ export default function ChallengesScreen() {
               </View>
               <View style={styles.avatar}>
                 <WelcomeCharacter
-                  key={avatarAnimationKey}
+                  ref={avatarAnimationRef}
                   size={66}
-                  isAnimating={isAvatarAnimating}
+                  autoPlay={false}
+                  loop={false}
                 />
               </View>
             </View>
