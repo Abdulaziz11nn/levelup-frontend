@@ -1,17 +1,28 @@
 const OpenAI = require("openai");
 
-const XP_BY_DIFFICULTY = {
-  Easy: 10,
-  Medium: 20,
-  Hard: 30,
+const XP_RANGE_BY_DIFFICULTY = {
+  easy: { min: 10, max: 20 },
+  medium: { min: 25, max: 40 },
+  hard: { min: 50, max: 80 },
 };
+const CLIENT_DIFFICULTY_BY_PROMPT_DIFFICULTY = {
+  easy: "Easy",
+  medium: "Medium",
+  hard: "Hard",
+};
+const CHALLENGE_CATEGORIES = new Set([
+  "Reading",
+  "Finance",
+  "Health",
+  "Productivity",
+]);
 const OPENROUTER_MODEL = "openai/gpt-4o-mini";
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const GOAL_CATEGORY_TERMS = {
-  fitness: ["fitness", "exercise", "workout", "nutrition"],
-  book: ["book", "reading", "read", "literature"],
-  finance: ["finance", "budget", "savings", "spending", "money"],
-  habit: ["habit", "quit", "recovery", "craving"],
+  fitness: ["health"],
+  book: ["reading"],
+  finance: ["finance"],
+  habit: ["health", "productivity"],
 };
 const LANGUAGE_NAMES = {
   en: "English",
@@ -81,13 +92,15 @@ function parseChallenges(content) {
       !Array.isArray(challenge) &&
       Number.isInteger(challenge.id) &&
       typeof challenge.category === "string" &&
-      challenge.category.trim() !== "" &&
+      CHALLENGE_CATEGORIES.has(challenge.category) &&
       typeof challenge.title === "string" &&
       challenge.title.trim() !== "" &&
       typeof challenge.description === "string" &&
       challenge.description.trim() !== "" &&
-      Object.hasOwn(XP_BY_DIFFICULTY, challenge.difficulty) &&
-      challenge.xp === XP_BY_DIFFICULTY[challenge.difficulty] &&
+      Object.hasOwn(XP_RANGE_BY_DIFFICULTY, challenge.difficulty) &&
+      Number.isInteger(challenge.xp) &&
+      challenge.xp >= XP_RANGE_BY_DIFFICULTY[challenge.difficulty].min &&
+      challenge.xp <= XP_RANGE_BY_DIFFICULTY[challenge.difficulty].max &&
       challenge.done === false
     );
   });
@@ -96,7 +109,10 @@ function parseChallenges(content) {
     throw new Error("The LLM response contains a challenge with an invalid format.");
   }
 
-  return challenges;
+  return challenges.map((challenge) => ({
+    ...challenge,
+    difficulty: CLIENT_DIFFICULTY_BY_PROMPT_DIFFICULTY[challenge.difficulty],
+  }));
 }
 
 function calculateBmr({ weightKg, heightCm, age, sex }) {
@@ -180,7 +196,7 @@ async function generateChallenges(userData) {
       estimatedDailyCalories: dailyCalories,
     };
     goalInstruction =
-      "Fitness goal: every challenge must strictly relate to this fitness goal and be a specific, measurable, safe one-day fitness, exercise, or nutrition action; do not include reading, finance, or unrelated tasks. Use only FITNESS, EXERCISE, WORKOUT, or NUTRITION as categories. Use the computed BMR and estimated daily calories as context; do not claim these are a prescription. This is not medical advice.";
+      "Fitness goal: every challenge must strictly relate to this fitness goal and be a specific, measurable, safe one-day fitness, exercise, or nutrition action; do not include reading, finance, or unrelated tasks. Use only Health as the category. Use the computed BMR and estimated daily calories as context; do not claim these are a prescription. This is not medical advice.";
   } else if (goal.type === "book") {
     const totalPages = Number(goal.totalPages);
     const deadlineDays = Number(goal.deadlineDays);
@@ -197,7 +213,7 @@ async function generateChallenges(userData) {
       pagesPerDay: Number((totalPages / deadlineDays).toFixed(2)),
     };
     goalInstruction =
-      "Book goal: every challenge must strictly relate to reading the named book or supporting the reading goal: reading pages, notes, summarizing, reflection on the book, distraction-free reading time, or a reading habit. All actions must be specific, measurable, and doable in one day. Do not include fitness, steps, or any unrelated tasks. Use only BOOK, READING, READ, or LITERATURE as categories. Use the computed pages per day as the reading target.";
+      "Book goal: every challenge must strictly relate to reading the named book or supporting the reading goal: reading pages, notes, summarizing, reflection on the book, distraction-free reading time, or a reading habit. All actions must be specific, measurable, and doable in one day. Do not include fitness, steps, or any unrelated tasks. Use only Reading as the category. Use the computed pages per day as the reading target.";
   } else if (goal.type === "finance") {
     if (
       !Number.isFinite(Number(goal.monthlyIncome)) ||
@@ -225,7 +241,7 @@ async function generateChallenges(userData) {
       };
     }
     goalInstruction =
-      "Finance goal: use the formatted monthly income and savings goal values as financial context. Do not convert or restate input values in a different currency. Every challenge must strictly relate to this finance goal and be a specific, measurable one-day budgeting, spending-awareness, or savings action tailored to the stated spending problem and savings goal; do not include fitness, reading, or unrelated tasks. Use only FINANCE, BUDGET, SAVINGS, SPENDING, or MONEY as categories. Avoid guarantees and investment recommendations. This is not financial advice.";
+      "Finance goal: use the formatted monthly income and savings goal values as financial context. Do not convert or restate input values in a different currency. Every challenge must strictly relate to this finance goal and be a specific, measurable one-day budgeting, spending-awareness, or savings action tailored to the stated spending problem and savings goal; do not include fitness, reading, or unrelated tasks. Use only Finance as the category. Avoid guarantees and investment recommendations. This is not financial advice.";
   } else if (goal.type === "habit") {
     if (
       typeof goal.habitName !== "string" ||
@@ -238,7 +254,7 @@ async function generateChallenges(userData) {
       throw new Error("The habit goal contains invalid values.");
     }
     goalInstruction =
-      "Habit goal: every challenge must strictly relate to quitting or avoiding the named habit or directly supporting recovery, cravings management, or the user's reason for quitting; do not include fitness, reading, finance, or unrelated tasks. All actions must be specific, measurable, and doable in one day. Use only HABIT, QUIT, RECOVERY, or CRAVING as categories. Be encouraging and nonjudgmental.";
+      "Habit goal: every challenge must strictly relate to quitting or avoiding the named habit or directly supporting recovery, cravings management, or the user's reason for quitting; do not include fitness, reading, finance, or unrelated tasks. All actions must be specific, measurable, and doable in one day. Use only Health or Productivity as the category. Be encouraging and nonjudgmental.";
   } else {
     throw new Error("Unsupported goal type.");
   }
@@ -250,10 +266,12 @@ async function generateChallenges(userData) {
       ? `All monetary amounts must be in ${currency}. Do not use any other currency.`
       : "Do not introduce a currency that is not explicitly present in user data. If the currency is unspecified, describe financial actions without currency amounts.",
     "Write challenge titles and descriptions in the requested language; keep category values in the canonical English labels required for the selected goal.",
+    "Each challenge must be distinct in activity. Do not generate two challenges that describe the same task in different words.",
+    "Use only these categories: Reading, Finance, Health, Productivity. Do not invent new category names.",
+    "XP must be proportional to difficulty: easy = 10-20, medium = 25-40, hard = 50-80. Do not assign random XP.",
     "Every challenge must be specific, measurable, and doable in one day.",
     "Return only a valid JSON array with no prose or markdown.",
-    'Each item must have exactly these fields: {"id": number, "category": string, "title": string, "description": string, "difficulty": "Easy" | "Medium" | "Hard", "xp": number, "done": false}.',
-    "Use xp 10 for Easy, 20 for Medium, and 30 for Hard.",
+    'Each item must have exactly these fields: {"id": number, "category": "Reading" | "Finance" | "Health" | "Productivity", "title": string, "description": string, "difficulty": "easy" | "medium" | "hard", "xp": number, "done": false}.',
     goalInstruction,
     "User goal and calculated context:",
     JSON.stringify(goalContext),

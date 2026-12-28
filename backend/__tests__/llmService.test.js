@@ -17,41 +17,45 @@ const originalApiKey = process.env.GROQ_API_KEY;
 const challenges = [
   {
     id: 1,
-    category: "READING",
+    category: "Reading",
     title: "Read a section",
     description: "Read the next ten pages.",
-    difficulty: "Easy",
-    xp: 10,
+    difficulty: "easy",
+    xp: 15,
     done: false,
   },
   {
     id: 2,
-    category: "READING",
+    category: "Reading",
     title: "Write a note",
     description: "Write down one key idea.",
-    difficulty: "Medium",
-    xp: 20,
-    done: false,
-  },
-  {
-    id: 3,
-    category: "BOOK",
-    title: "Review a chapter",
-    description: "Summarize one chapter.",
-    difficulty: "Hard",
+    difficulty: "medium",
     xp: 30,
     done: false,
   },
   {
+    id: 3,
+    category: "Reading",
+    title: "Review a chapter",
+    description: "Summarize one chapter.",
+    difficulty: "hard",
+    xp: 60,
+    done: false,
+  },
+  {
     id: 4,
-    category: "READING",
+    category: "Reading",
     title: "Plan a session",
     description: "Schedule tomorrow's reading time.",
-    difficulty: "Easy",
-    xp: 10,
+    difficulty: "easy",
+    xp: 20,
     done: false,
   },
 ];
+const normalizedChallenges = challenges.map((challenge) => ({
+  ...challenge,
+  difficulty: challenge.difficulty[0].toUpperCase() + challenge.difficulty.slice(1),
+}));
 
 describe("OpenRouter LLM service", () => {
   beforeEach(() => {
@@ -67,7 +71,7 @@ describe("OpenRouter LLM service", () => {
     }
   });
 
-  test("requests OpenRouter and returns the existing challenges JSON format", async () => {
+  test("requests OpenRouter and preserves the frontend difficulty format", async () => {
     mockCreateCompletion.mockResolvedValue({
       choices: [{ message: { content: JSON.stringify(challenges) } }],
     });
@@ -76,7 +80,7 @@ describe("OpenRouter LLM service", () => {
       generateChallenges({
         goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
       }),
-    ).resolves.toEqual(challenges);
+    ).resolves.toEqual(normalizedChallenges);
 
     expect(OpenAI).toHaveBeenCalledWith({
       baseURL: "https://openrouter.ai/api/v1",
@@ -88,12 +92,67 @@ describe("OpenRouter LLM service", () => {
         temperature: 0.7,
       }),
     );
+    const prompt = mockCreateCompletion.mock.calls[0][0].messages[1].content;
+    expect(prompt).toContain(
+      "Each challenge must be distinct in activity. Do not generate two challenges that describe the same task in different words.",
+    );
+    expect(prompt).toContain(
+      "Use only these categories: Reading, Finance, Health, Productivity. Do not invent new category names.",
+    );
+    expect(prompt).toContain(
+      "XP must be proportional to difficulty: easy = 10-20, medium = 25-40, hard = 50-80. Do not assign random XP.",
+    );
+    expect(prompt).toContain('"difficulty": "easy" | "medium" | "hard"');
+  });
+
+  test("rejects XP values outside the selected difficulty range", async () => {
+    mockCreateCompletion.mockResolvedValue({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify(
+              challenges.map((challenge, index) =>
+                index === 0 ? { ...challenge, xp: 25 } : challenge,
+              ),
+            ),
+          },
+        },
+      ],
+    });
+
+    await expect(
+      generateChallenges({
+        goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+      }),
+    ).rejects.toThrow("The LLM response contains a challenge with an invalid format.");
+  });
+
+  test("rejects categories outside the canonical list", async () => {
+    mockCreateCompletion.mockResolvedValue({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify(
+              challenges.map((challenge, index) =>
+                index === 0 ? { ...challenge, category: "Literature" } : challenge,
+              ),
+            ),
+          },
+        },
+      ],
+    });
+
+    await expect(
+      generateChallenges({
+        goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+      }),
+    ).rejects.toThrow("The LLM response contains a challenge with an invalid format.");
   });
 
   test("uses the requested language and formats financial amounts in the requested currency", async () => {
     const financeChallenges = challenges.map((challenge) => ({
       ...challenge,
-      category: "SAVINGS",
+      category: "Finance",
     }));
     mockCreateCompletion.mockResolvedValue({
       choices: [{ message: { content: JSON.stringify(financeChallenges) } }],
@@ -112,7 +171,12 @@ describe("OpenRouter LLM service", () => {
         language: "kk",
         currency: "KZT",
       }),
-    ).resolves.toEqual(financeChallenges);
+    ).resolves.toEqual(
+      financeChallenges.map((challenge) => ({
+        ...challenge,
+        difficulty: challenge.difficulty[0].toUpperCase() + challenge.difficulty.slice(1),
+      })),
+    );
 
     const messages = mockCreateCompletion.mock.calls[0][0].messages;
     expect(messages[0]).toMatchObject({
