@@ -1,4 +1,8 @@
 const mockCreateCompletion = jest.fn();
+const mockDbQuery = jest.fn();
+const mockDbConnect = jest.fn();
+const mockDbClientQuery = jest.fn();
+const mockDbClientRelease = jest.fn();
 
 jest.mock("openai", () =>
   jest.fn().mockImplementation(() => ({
@@ -9,6 +13,11 @@ jest.mock("openai", () =>
     },
   })),
 );
+
+jest.mock("../db", () => ({
+  query: (...args) => mockDbQuery(...args),
+  connect: (...args) => mockDbConnect(...args),
+}));
 
 const OpenAI = require("openai");
 const { generateChallenge, generateChallenges } = require("../llmService");
@@ -60,6 +69,21 @@ const normalizedChallenges = challenges.map((challenge) => ({
 describe("OpenRouter LLM service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockDbQuery.mockReset();
+    mockDbQuery.mockResolvedValue({ rows: [] });
+    mockDbClientQuery.mockReset();
+    mockDbClientQuery.mockImplementation((query, values) => {
+      if (query.includes("INSERT INTO recent_challenges")) {
+        return { rowCount: values[0].length, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    });
+    mockDbClientRelease.mockReset();
+    mockDbConnect.mockReset();
+    mockDbConnect.mockResolvedValue({
+      query: (...args) => mockDbClientQuery(...args),
+      release: mockDbClientRelease,
+    });
     process.env.GROQ_API_KEY = "test-openrouter-key";
   });
 
@@ -71,32 +95,21 @@ describe("OpenRouter LLM service", () => {
     }
   });
 
-  test("includes distinctness rules and only the ten most recent titles in its prompts", async () => {
-    const challengeBatches = [
-      challenges,
-      ...["Second", "Third", "Fourth", "Fifth"].map((prefix) =>
-        challenges.map((challenge, index) => ({
-          ...challenge,
-          title: `${prefix} challenge ${index + 1}`,
-        })),
-      ),
-    ];
-    for (const batch of challengeBatches) {
-      mockCreateCompletion.mockResolvedValueOnce({
-        choices: [{ message: { content: JSON.stringify(batch) } }],
-      });
-    }
+  test("loads recent titles from PostgreSQL, adds prompt rules, and saves generated titles", async () => {
+    const recentChallenges = Array.from({ length: 50 }, (_, index) => ({
+      title: `Recent challenge ${index + 1}`,
+      normalized_title: `recent challenge ${index + 1}`,
+    }));
+    mockDbQuery.mockResolvedValueOnce({ rows: recentChallenges });
+    mockCreateCompletion.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(challenges) } }],
+    });
 
     await expect(
       generateChallenges({
         goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
       }),
     ).resolves.toEqual(normalizedChallenges);
-    for (let index = 1; index < challengeBatches.length; index += 1) {
-      await generateChallenges({
-        goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
-      });
-    }
 
     expect(OpenAI).toHaveBeenCalledWith({
       baseURL: "https://openrouter.ai/api/v1",
@@ -105,18 +118,12 @@ describe("OpenRouter LLM service", () => {
     expect(mockCreateCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "openai/gpt-4o-mini",
-        temperature: 0.7,
+        temperature: 0.9,
       }),
     );
     const prompt = mockCreateCompletion.mock.calls[0][0].messages[1].content;
     expect(prompt).toContain(
-      "Each challenge must be distinct in activity and wording. Do not generate two challenges that describe the same task, even with different numbers (e.g. 'Read 4 pages' and 'Read 6 pages' are the SAME task and must NOT both appear).",
-    );
-    expect(prompt).toContain(
-      "Vary the type of activity across challenges: mix reading, writing, planning, reflecting, discussing, and applying. Do not generate more than one challenge of the same type.",
-    );
-    expect(prompt).toContain(
-      "Do not use generic templates like 'Read N pages' or 'Read for N minutes'. Each challenge must describe a specific, concrete activity.",
+      "Do not repeat any challenge from the last 50 generations. This includes challenges with the same meaning but different numbers (e.g. 'Read 4 pages' and 'Read 6 pages' are the SAME challenge).",
     );
     expect(prompt).toContain(
       "Use only these categories: Reading, Finance, Health, Productivity. Do not invent new category names.",
@@ -125,21 +132,197 @@ describe("OpenRouter LLM service", () => {
       "XP must be proportional to difficulty: easy = 10-20, medium = 25-40, hard = 50-80. Do not assign random XP.",
     );
     expect(prompt).toContain('"difficulty": "easy" | "medium" | "hard"');
-
-    const secondPrompt = mockCreateCompletion.mock.calls[1][0].messages[1].content;
-    expect(secondPrompt).toContain(
-      `Do not repeat any of these previously generated challenges: ${JSON.stringify(
-        challenges.map((challenge) => challenge.title),
-      )}. If a challenge is similar in meaning to any of them, replace it with a different activity.`,
+    expect(prompt).toContain(
+      `Previously generated challenge titles to exclude: ${JSON.stringify(
+        recentChallenges.map((challenge) => challenge.title),
+      )}. Do not generate any task with the same meaning.`,
     );
-    const lastTenTitles = challengeBatches
-      .slice(1, 4)
-      .flatMap((batch) => batch.map((challenge) => challenge.title))
-      .slice(-10);
-    expect(mockCreateCompletion.mock.calls[4][0].messages[1].content).toContain(
-      `Do not repeat any of these previously generated challenges: ${JSON.stringify(
-        lastTenTitles,
-      )}. If a challenge is similar in meaning to any of them, replace it with a different activity.`,
+    expect(prompt).toMatch(/Generation seed: [a-z0-9]*/);
+    expect(mockDbQuery).toHaveBeenCalledTimes(1);
+    expect(mockDbQuery).toHaveBeenCalledWith(
+      expect.stringContaining("SELECT title, normalized_title FROM recent_challenges"),
+      [50],
+    );
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(1, "BEGIN");
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("INSERT INTO recent_challenges"),
+      [
+        challenges.map((challenge) => challenge.title),
+        ["read a section", "write a note", "review a chapter", "plan a session"],
+      ],
+    );
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining("DELETE FROM recent_challenges"),
+      [50],
+    );
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(4, "COMMIT");
+  });
+
+  test("normalizes numbers, punctuation, and Russian word endings before persistence", async () => {
+    const generatedChallenges = challenges.map((challenge, index) =>
+      index === 0
+        ? { ...challenge, title: "Прочитать 4 страницы!" }
+        : challenge,
+    );
+    mockCreateCompletion.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(generatedChallenges) } }],
+    });
+
+    await generateChallenges({
+      goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+    });
+
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("INSERT INTO recent_challenges"),
+      [
+        generatedChallenges.map((challenge) => challenge.title),
+        [
+          "прочитать страниц",
+          "write a note",
+          "review a chapter",
+          "plan a session",
+        ],
+      ],
+    );
+  });
+
+  test("seeds the recent history table from existing challenges on first use", async () => {
+    mockDbQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          { title: "Прочитать 4 страницы" },
+          { title: "Прочитать 6 страниц" },
+        ],
+      });
+    mockCreateCompletion.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(challenges) } }],
+    });
+
+    await generateChallenges({
+      goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+    });
+
+    expect(mockCreateCompletion.mock.calls[0][0].messages[1].content).toContain(
+      'Previously generated challenge titles to exclude: ["Прочитать 4 страницы"]',
+    );
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("INSERT INTO recent_challenges"),
+      [["Прочитать 4 страницы"], ["прочитать страниц"]],
+    );
+  });
+
+  test("retries a title with matching normalized meaning before saving", async () => {
+    mockDbQuery.mockResolvedValueOnce({
+      rows: [{ title: "Прочитать 4 страницы", normalized_title: "прочитать страниц" }],
+    });
+    const repeatedChallenges = challenges.map((challenge, index) =>
+      index === 0 ? { ...challenge, title: "Прочитать 6 страниц" } : challenge,
+    );
+    const replacementActivities = [
+      "Different reading activity",
+      "Different writing activity",
+      "Different planning activity",
+      "Different reflection activity",
+    ];
+    const replacementChallenges = challenges.map((challenge, index) => ({
+      ...challenge,
+      title: replacementActivities[index],
+    }));
+    mockCreateCompletion
+      .mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(repeatedChallenges) } }],
+      })
+      .mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(replacementChallenges) } }],
+      });
+
+    await expect(
+      generateChallenges({
+        goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+      }),
+    ).resolves.toEqual(
+      replacementChallenges.map((challenge) => ({
+        ...challenge,
+        difficulty: challenge.difficulty[0].toUpperCase() + challenge.difficulty.slice(1),
+      })),
+    );
+
+    expect(mockCreateCompletion).toHaveBeenCalledTimes(2);
+    expect(mockCreateCompletion.mock.calls[1][0].messages[1].content).toContain(
+      "The previous response repeated these tasks: [\"Прочитать 6 страниц\"]. Regenerate the full list with different activities.",
+    );
+    expect(mockDbClientQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("INSERT INTO recent_challenges"),
+      [
+        replacementChallenges.map((challenge) => challenge.title),
+        replacementActivities.map((title) => title.toLowerCase()),
+      ],
+    );
+  });
+
+  test("refreshes history and retries when another request wins a title insert", async () => {
+    mockDbQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{ title: "Read 4 pages", normalized_title: "read pages" }],
+      });
+    const repeatedChallenges = challenges.map((challenge, index) =>
+      index === 0 ? { ...challenge, title: "Read 6 pages" } : challenge,
+    );
+    const replacementActivities = [
+      "Different reading activity",
+      "Different writing activity",
+      "Different planning activity",
+      "Different reflection activity",
+    ];
+    const replacementChallenges = challenges.map((challenge, index) => ({
+      ...challenge,
+      title: replacementActivities[index],
+    }));
+    mockCreateCompletion
+      .mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(challenges) } }],
+      })
+      .mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(repeatedChallenges) } }],
+      })
+      .mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(replacementChallenges) } }],
+      });
+
+    let insertAttempts = 0;
+    mockDbClientQuery.mockImplementation((query, values) => {
+      if (query.includes("INSERT INTO recent_challenges")) {
+        insertAttempts += 1;
+        const rowCount =
+          insertAttempts === 1 ? values[0].length - 1 : values[0].length;
+        return { rowCount, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    });
+
+    await expect(
+      generateChallenges({
+        goal: { type: "book", bookTitle: "Example", totalPages: 100, deadlineDays: 10 },
+      }),
+    ).resolves.toEqual(
+      replacementChallenges.map((challenge) => ({
+        ...challenge,
+        difficulty: challenge.difficulty[0].toUpperCase() + challenge.difficulty.slice(1),
+      })),
+    );
+
+    expect(mockCreateCompletion).toHaveBeenCalledTimes(3);
+    expect(mockDbClientQuery).toHaveBeenCalledWith("ROLLBACK");
+    expect(mockCreateCompletion.mock.calls[2][0].messages[1].content).toContain(
+      'Previously generated challenge titles to exclude: ["Read 4 pages","Read 6 pages"]',
     );
   });
 

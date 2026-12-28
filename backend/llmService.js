@@ -1,4 +1,5 @@
 const OpenAI = require("openai");
+const pool = require("./db");
 
 const XP_RANGE_BY_DIFFICULTY = {
   easy: { min: 10, max: 20 },
@@ -31,19 +32,122 @@ const LANGUAGE_NAMES = {
   kk: "Kazakh",
   kz: "Kazakh",
 };
-const MAX_RECENT_CHALLENGE_TITLES = 10;
-const recentChallengeTitles = [];
+const MAX_RECENT_CHALLENGE_TITLES = 50;
+const MAX_GENERATION_ATTEMPTS = 3;
 let client;
 
-function rememberChallengeTitles(challenges) {
-  recentChallengeTitles.push(
-    ...challenges.map((challenge) => challenge.title.trim()),
+function normalizeChallengeTitle(title) {
+  return title
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/\p{M}/gu, "")
+    .replace(/[\p{N}\p{P}\p{S}]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .split(" ")
+    .map((word) => {
+      if (word.length <= 4 || !/^\p{Script=Cyrillic}+$/u.test(word)) {
+        return word;
+      }
+
+      return word.replace(
+        /(иями|ями|ами|иях|ах|ях|ого|его|ому|ему|ыми|ими|ов|ев|ей|ам|ям|ом|ем|ы|и|а|я|у|ю|е|о)$/u,
+        "",
+      );
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
+function findRepeatedChallenges(challenges, recentNormalizedTitles) {
+  const seenTitles = new Set(recentNormalizedTitles);
+  return challenges.filter((challenge) => {
+    const normalizedTitle = normalizeChallengeTitle(challenge.title);
+    if (!normalizedTitle || seenTitles.has(normalizedTitle)) {
+      return true;
+    }
+
+    seenTitles.add(normalizedTitle);
+    return false;
+  });
+}
+
+async function getRecentChallenges() {
+  const result = await pool.query(
+    "SELECT title, normalized_title FROM recent_challenges ORDER BY created_at DESC, id DESC LIMIT $1",
+    [MAX_RECENT_CHALLENGE_TITLES],
   );
-  if (recentChallengeTitles.length > MAX_RECENT_CHALLENGE_TITLES) {
-    recentChallengeTitles.splice(
-      0,
-      recentChallengeTitles.length - MAX_RECENT_CHALLENGE_TITLES,
+  if (result.rows.length > 0) {
+    return result.rows;
+  }
+
+  const legacyResult = await pool.query(
+    "SELECT title FROM challenges WHERE title IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT $1",
+    [MAX_RECENT_CHALLENGE_TITLES],
+  );
+  const seenTitles = new Set();
+  const legacyChallenges = [];
+  for (const challenge of legacyResult.rows) {
+    const normalizedTitle = normalizeChallengeTitle(challenge.title);
+    if (normalizedTitle && !seenTitles.has(normalizedTitle)) {
+      seenTitles.add(normalizedTitle);
+      legacyChallenges.push({
+        title: challenge.title,
+        normalized_title: normalizedTitle,
+      });
+    }
+  }
+
+  if (legacyChallenges.length === 0) {
+    return [];
+  }
+  if (await saveRecentChallenges(legacyChallenges)) {
+    return legacyChallenges;
+  }
+
+  const refreshedResult = await pool.query(
+    "SELECT title, normalized_title FROM recent_challenges ORDER BY created_at DESC, id DESC LIMIT $1",
+    [MAX_RECENT_CHALLENGE_TITLES],
+  );
+  return refreshedResult.rows;
+}
+
+async function saveRecentChallenges(challenges) {
+  const titles = challenges.map((challenge) => challenge.title.trim());
+  const normalizedTitles = titles.map(normalizeChallengeTitle);
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+    const insertResult = await client.query(
+      `INSERT INTO recent_challenges (title, normalized_title)
+       SELECT title, normalized_title
+       FROM unnest($1::text[], $2::text[]) AS new_challenges(title, normalized_title)
+       ON CONFLICT (normalized_title) DO NOTHING
+       RETURNING normalized_title`,
+      [titles, normalizedTitles],
     );
+    if (insertResult.rowCount !== challenges.length) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+
+    await client.query(
+      `DELETE FROM recent_challenges
+       WHERE id IN (
+         SELECT id FROM recent_challenges
+         ORDER BY created_at DESC, id DESC
+         OFFSET $1
+       )`,
+      [MAX_RECENT_CHALLENGE_TITLES],
+    );
+    await client.query("COMMIT");
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
@@ -273,6 +377,13 @@ async function generateChallenges(userData) {
     throw new Error("Unsupported goal type.");
   }
 
+  const recentChallenges = await getRecentChallenges();
+  let recentTitles = recentChallenges.map((challenge) => challenge.title);
+  let recentNormalizedTitles = recentChallenges.map(
+    (challenge) => challenge.normalized_title,
+  );
+  const excludedNormalizedTitles = new Set(recentNormalizedTitles);
+  let excludedTitles = [...recentTitles];
   const prompt = [
     "Create 4 to 6 personalized daily challenges using the user's information below.",
     `Generate the challenges in the following language: ${languageName} (${languageCode}).`,
@@ -283,7 +394,7 @@ async function generateChallenges(userData) {
     "Each challenge must be distinct in activity and wording. Do not generate two challenges that describe the same task, even with different numbers (e.g. 'Read 4 pages' and 'Read 6 pages' are the SAME task and must NOT both appear).",
     "Vary the type of activity across challenges: mix reading, writing, planning, reflecting, discussing, and applying. Do not generate more than one challenge of the same type.",
     "Do not use generic templates like 'Read N pages' or 'Read for N minutes'. Each challenge must describe a specific, concrete activity.",
-    `Do not repeat any of these previously generated challenges: ${JSON.stringify(recentChallengeTitles)}. If a challenge is similar in meaning to any of them, replace it with a different activity.`,
+    "Do not repeat any challenge from the last 50 generations. This includes challenges with the same meaning but different numbers (e.g. 'Read 4 pages' and 'Read 6 pages' are the SAME challenge).",
     "Use only these categories: Reading, Finance, Health, Productivity. Do not invent new category names.",
     "XP must be proportional to difficulty: easy = 10-20, medium = 25-40, hard = 50-80. Do not assign random XP.",
     "Every challenge must be specific, measurable, and doable in one day.",
@@ -297,30 +408,80 @@ async function generateChallenges(userData) {
     ? `The title and description of the challenges MUST be in ${languageName} (${languageCode}). The JSON keys should stay in English, but the values (title, description) MUST be in ${languageName}. All amounts must be in ${currency}.`
     : `The title and description of the challenges MUST be in ${languageName} (${languageCode}). The JSON keys should stay in English, but the values (title, description) MUST be in ${languageName}. Do not include monetary amounts if no currency is specified.`;
 
-  let requestPrompt = `${prompt}\n${finalLanguageCurrencyInstruction}`;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  let retryInstruction = "";
+  for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt += 1) {
+    const seed = Math.random().toString(36).substring(7);
+    const requestPrompt = [
+      prompt,
+      `Previously generated challenge titles to exclude: ${JSON.stringify(excludedTitles)}. Do not generate any task with the same meaning.`,
+      `Generation seed: ${seed}`,
+      retryInstruction,
+      finalLanguageCurrencyInstruction,
+    ]
+      .filter(Boolean)
+      .join("\n");
     const response = await openRouter.chat.completions.create({
       model: OPENROUTER_MODEL,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: requestPrompt },
       ],
-      temperature: 0.7,
+      temperature: 0.9,
     });
 
     const content = response.choices?.[0]?.message?.content;
     const challenges = parseChallenges(content);
     const mismatches = findGoalCategoryMismatches(challenges, goal.type);
+    const repeatedChallenges = findRepeatedChallenges(
+      challenges,
+      excludedNormalizedTitles,
+    );
 
-    if (mismatches.length === 0) {
-      rememberChallengeTitles(challenges);
-      return challenges;
+    if (mismatches.length === 0 && repeatedChallenges.length === 0) {
+      if (await saveRecentChallenges(challenges)) {
+        return challenges;
+      }
+
+      const latestChallenges = await getRecentChallenges();
+      recentTitles = latestChallenges.map((challenge) => challenge.title);
+      recentNormalizedTitles = latestChallenges.map(
+        (challenge) => challenge.normalized_title,
+      );
+      for (const title of recentNormalizedTitles) {
+        excludedNormalizedTitles.add(title);
+      }
+      excludedTitles = [...new Set([...excludedTitles, ...recentTitles])];
+      retryInstruction =
+        "Another request saved overlapping challenges while this list was generated. Generate a new list that avoids the updated recent titles.";
+      continue;
     }
 
-    requestPrompt = `${prompt}\nThe previous response used categories that did not match the selected goal. Regenerate every challenge strictly for this goal and use only the goal-specific categories listed above.\n${finalLanguageCurrencyInstruction}`;
+    const feedback = [];
+    if (repeatedChallenges.length > 0) {
+      const repeatedTitles = repeatedChallenges.map(
+        (challenge) => challenge.title,
+      );
+      for (const challenge of repeatedChallenges) {
+        excludedNormalizedTitles.add(
+          normalizeChallengeTitle(challenge.title),
+        );
+      }
+      excludedTitles = [...new Set([...excludedTitles, ...repeatedTitles])];
+      feedback.push(
+        `The previous response repeated these tasks: ${JSON.stringify(repeatedTitles)}. Regenerate the full list with different activities.`,
+      );
+    }
+    if (mismatches.length > 0) {
+      feedback.push(
+        "The previous response used categories that did not match the selected goal. Regenerate every challenge strictly for this goal and use only the goal-specific categories listed above.",
+      );
+    }
+    retryInstruction = feedback.join("\n");
   }
 
-  throw new Error("The LLM returned challenge categories unrelated to the selected goal.");
+  throw new Error(
+    `The LLM could not generate a unique, goal-aligned challenge list after ${MAX_GENERATION_ATTEMPTS} attempts.`,
+  );
 }
 
 async function generateChallenge(goal, level) {
