@@ -1,5 +1,5 @@
 export const FitnessColors = {
-  background: '#F5F7FA',
+  background: '#FFF5EE',
   card: '#FFFFFF',
   text: '#111827',
   secondaryText: '#6B7280',

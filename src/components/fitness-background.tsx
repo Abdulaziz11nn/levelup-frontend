@@ -7,7 +7,7 @@ type FitnessBackgroundProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const backgroundColors = ['#FFFFFF', '#E0F2FE'] as const;
+const backgroundColors = ['#FFF5EE', '#FFFFFF'] as const;
 
 export function FitnessBackground({ children, style }: FitnessBackgroundProps) {
   return (

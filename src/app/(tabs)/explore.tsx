@@ -376,14 +376,7 @@ export default function ChallengesScreen() {
     );
     setChallenges(updatedChallenges);
     try {
-      await Promise.all([
-        AsyncStorage.setItem(challengeStorageKey, JSON.stringify(updatedChallenges)),
-        AsyncStorage.setItem(
-          COMPLETED_COUNT_STORAGE_KEY,
-          String(nextCompletedCount),
-        ),
-        recordChallengeCompletion(selectedChallenge.xp),
-      ]);
+      await recordChallengeCompletion(selectedChallenge.xp);
       if (avatarAnimationTimeout.current !== null) {
         clearTimeout(avatarAnimationTimeout.current);
       }
@@ -392,6 +385,13 @@ export default function ChallengesScreen() {
         avatarAnimationTimeout.current = null;
         avatarAnimationRef.current?.pause();
       }, XP_ANIMATION_DURATION_MS);
+      await Promise.all([
+        AsyncStorage.setItem(challengeStorageKey, JSON.stringify(updatedChallenges)),
+        AsyncStorage.setItem(
+          COMPLETED_COUNT_STORAGE_KEY,
+          String(nextCompletedCount),
+        ),
+      ]);
       setActivityEntries(await loadDailyActivity());
       setActivityError(null);
     } catch (error) {

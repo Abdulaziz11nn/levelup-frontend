@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import LottieView from 'lottie-react-native';
 import { StyleSheet, View } from 'react-native';
 import { withoutWhiteCanvasBackground } from '@/utils/transparent-lottie';
@@ -17,15 +17,25 @@ const workoutAnimation = withoutWhiteCanvasBackground(
 export const WelcomeCharacter = forwardRef<WelcomeCharacterHandle, WelcomeCharacterProps>(
   function WelcomeCharacter({ size = 220, autoPlay = false, loop = false }, ref) {
     const animationRef = useRef<LottieView | null>(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [playRequest, setPlayRequest] = useState(0);
+
+    useEffect(() => {
+      if (playRequest > 0) {
+        animationRef.current?.reset();
+        animationRef.current?.play();
+      }
+    }, [playRequest]);
 
     useImperativeHandle(
       ref,
       () => ({
         play: () => {
-          animationRef.current?.reset();
-          animationRef.current?.play();
+          setIsPlaying(true);
+          setPlayRequest((current) => current + 1);
         },
         pause: () => {
+          setIsPlaying(false);
           animationRef.current?.pause();
           animationRef.current?.reset();
         },
@@ -39,7 +49,7 @@ export const WelcomeCharacter = forwardRef<WelcomeCharacterHandle, WelcomeCharac
           ref={animationRef}
           source={workoutAnimation}
           autoPlay={autoPlay}
-          loop={loop}
+          loop={loop || isPlaying}
           style={StyleSheet.absoluteFill}
         />
       </View>
