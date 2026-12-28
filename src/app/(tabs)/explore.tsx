@@ -1,7 +1,7 @@
 import { ThemedText } from '@/components/themed-text';
 import { FitnessBackground } from '@/components/fitness-background';
-import Avatar2D, { type Avatar2DHandle } from '@/components/Avatar2D';
 import { FitnessCard, GradientButton, ProgressBar, ProgressRing } from '@/components/fitness-ui';
+import { WelcomeCharacter } from '@/components/welcome-character';
 import { FitnessColors } from '@/constants/fitness';
 import { useGoal } from '@/context/goal-context';
 import { API_URL } from '@/config';
@@ -142,7 +142,6 @@ export default function ChallengesScreen() {
       : goal?.type === 'finance' && typeof goal.savingsGoalCurrency === 'string'
         ? goal.savingsGoalCurrency
         : null;
-  const avatarRef = useRef<Avatar2DHandle>(null);
   const completedChallengeIds = useRef(new Set<number>());
   const completedCountRef = useRef(0);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
@@ -153,6 +152,7 @@ export default function ChallengesScreen() {
   const [activityEntries, setActivityEntries] = useState<DailyActivity[]>([]);
   const [activityError, setActivityError] = useState<string | null>(null);
   const [completedChallengeCount, setCompletedChallengeCount] = useState(0);
+  const [avatarAnimationKey, setAvatarAnimationKey] = useState(0);
   const challengeStorageKey = goal
     ? `@levelup/challenges/${encodeURIComponent(JSON.stringify({ goal, language, currency }))}`
     : null;
@@ -356,7 +356,7 @@ export default function ChallengesScreen() {
     if (completedChallengeIds.current.has(id)) return;
 
     completedChallengeIds.current.add(id);
-    avatarRef.current?.play();
+    setAvatarAnimationKey((current) => current + 1);
     const nextCompletedCount = completedCountRef.current + 1;
     completedCountRef.current = nextCompletedCount;
     setCompletedChallengeCount(nextCompletedCount);
@@ -405,7 +405,7 @@ export default function ChallengesScreen() {
                 <ThemedText style={styles.subtitle}>{t('dashboard.feelToday')}</ThemedText>
               </View>
               <View style={styles.avatar}>
-                <Avatar2D ref={avatarRef} size={66} />
+                <WelcomeCharacter key={avatarAnimationKey} size={66} />
               </View>
             </View>
 
